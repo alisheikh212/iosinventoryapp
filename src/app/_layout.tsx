@@ -4,23 +4,34 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { useDatabaseMigrations } from '@/db/client'
+import { logError } from '@/log'
+import { ErrorBoundary } from '@/ui/ErrorBoundary'
 import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
 
 export default function RootLayout() {
   const { success, error } = useDatabaseMigrations()
 
+  // A migration failure is the one error that can cost a user their jobs, so it
+  // is worth a record even though the sink is only a console today.
+  if (error) logError('db', 'migrations failed to apply', error)
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        {error ? (
-          <Blocking
-            title="The app could not start"
-            body={`Your data is still on the device. Please reopen the app.\n\n${error.message}`}
-          />
-        ) : !success ? (
-          <Blocking spinner />
-        ) : (
+        <ErrorBoundary>
+          {error ? (
+            <Blocking
+              title="The app could not start"
+              body={
+                'Your jobs are still saved on this phone. Close the app completely and ' +
+                'open it again. If it still will not start, get in touch before ' +
+                'reinstalling — reinstalling erases the jobs on this device.'
+              }
+            />
+          ) : !success ? (
+            <Blocking spinner />
+          ) : (
           <Stack
             screenOptions={{
               headerStyle: { backgroundColor: colors.background },
@@ -48,7 +59,8 @@ export default function RootLayout() {
               options={{ title: 'Choose vehicle', presentation: 'modal' }}
             />
           </Stack>
-        )}
+          )}
+        </ErrorBoundary>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   )

@@ -125,6 +125,29 @@ export function findUnfinishedDraft(): Job | null {
 }
 
 /**
+ * The most recent draft that has real work in it, for the "resume unfinished
+ * job?" offer on launch (docs/PRD.md §10).
+ *
+ * A draft with nothing in it is not unfinished work — it is a "New job" tapped
+ * by accident. Offering to resume one of those trains the user to dismiss the
+ * prompt, which is precisely how they would come to dismiss the one that
+ * mattered after a crash on a driveway.
+ */
+export function findResumableDraft(): JobListRow | null {
+  const drafts = selectJobRows(eq(job.status, 'draft'), 5)
+
+  return (
+    drafts.find(
+      (row) =>
+        row.customerName !== null ||
+        row.vehicleDescription !== null ||
+        row.workSummary !== null ||
+        row.job.labourHoursCenti > 0,
+    ) ?? null
+  )
+}
+
+/**
  * Shared shape for every job list: the job, who and what it was for, and the
  * invoice if one has been issued. Newest first.
  */

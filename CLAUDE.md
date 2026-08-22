@@ -54,6 +54,11 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
 3. **All SQL lives in `src/db/repositories/`.** No component imports Drizzle.
 4. **Never log or send customer PII** — names, phones, emails, registration
    plates — to analytics, crash reports, or logs, including in dev builds.
+   Enforced structurally rather than by discipline: `LogContext` in `src/log.ts`
+   admits only numbers and booleans, `scrub()` redacts anything free-text, and
+   `src/analytics/events.ts` is a closed union with no `track(name, props)`
+   escape hatch. Tests cover all three. Adding an event means editing that
+   union — which is the moment to ask whether it should exist.
 5. **Invoice numbers are allocated at finalise, never at draft.**
 6. **Invoices snapshot business details and totals** at finalise and are never
    recomputed from live data.
@@ -132,6 +137,16 @@ preview had none either.
 
 M3 is also complete and device-verified: before/after photos with reordering,
 finger-drawn signatures stored as SVG paths, and both embedded in the invoice.
+
+M7 hardening is largely done: an error boundary (verified by deliberately
+throwing), a PII-scrubbing logger, the analytics taxonomy from PRD §12 enforced
+by its types, "resume unfinished job", and **Delete all my data** — which the
+App Store requires, and which was verified by running it and confirming every
+table and both content directories were empty afterwards.
+
+**Analytics and crash reporting are built but no sink is wired: nothing leaves
+the device.** docs/PRIVACY.md says so plainly and is accurate as written; it
+carries marked sections that must be completed *before* either is switched on.
 
 Next up is M6 — monetization — which is blocked on the Apple Developer Program.
 

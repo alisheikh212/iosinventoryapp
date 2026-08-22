@@ -1,10 +1,11 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import {
   createDraftJob,
+  findResumableDraft,
   listRecentJobs,
   searchJobs,
   type JobListRow,
@@ -12,7 +13,7 @@ import {
 import { JobHistoryList } from '@/features/jobs/JobHistoryList'
 import { Button } from '@/ui/Button'
 import { TextField } from '@/ui/TextField'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from '@/ui/theme'
 
 /**
  * Home. One obvious action, and the jobs you have already done beneath it.
@@ -28,6 +29,8 @@ export default function HomeScreen() {
   const [query, setQuery] = useState('')
   const [totalJobs, setTotalJobs] = useState(0)
   const [currency, setCurrency] = useState('GBP')
+  const [resumable, setResumable] = useState<JobListRow | null>(null)
+  const [resumeDismissed, setResumeDismissed] = useState(false)
 
   const load = useCallback((search: string) => {
     setJobs(search.trim() === '' ? listRecentJobs() : searchJobs(search))
@@ -36,6 +39,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       setTotalJobs(listRecentJobs().length)
+      setResumable(findResumableDraft())
       load(query)
       const business = getBusiness()
       if (business) setCurrency(business.currencyCode)
@@ -68,6 +72,32 @@ export default function HomeScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+          {resumable && !resumeDismissed && !searching ? (
+            <View style={styles.resume}>
+              <Text style={styles.resumeTitle}>Unfinished job</Text>
+              <Text style={styles.resumeBody}>
+                {[resumable.customerName, resumable.vehicleDescription, resumable.workSummary]
+                  .filter(Boolean)
+                  .join(' · ') || 'Started but not invoiced'}
+              </Text>
+              <View style={styles.resumeActions}>
+                <Button
+                  label="Pick up where you left off"
+                  onPress={() =>
+                    router.push({ pathname: '/job/[id]', params: { id: resumable.job.id } })
+                  }
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setResumeDismissed(true)}
+                  style={styles.resumeDismiss}
+                >
+                  <Text style={styles.resumeDismissText}>Not now</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           {showSearch ? (
             <View style={styles.search}>
               <TextField
@@ -105,6 +135,20 @@ const styles = StyleSheet.create({
   emptyBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
   list: { padding: spacing.lg, gap: spacing.md },
   search: { paddingBottom: spacing.xs },
+
+  resume: {
+    borderWidth: 2,
+    borderColor: colors.accent,
+    borderRadius: radius.md,
+    backgroundColor: colors.voiceTint,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  resumeTitle: { fontSize: fontSize.bodyLarge, fontWeight: fontWeight.bold, color: colors.text },
+  resumeBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 22 },
+  resumeActions: { gap: spacing.sm, paddingTop: spacing.xs },
+  resumeDismiss: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
+  resumeDismissText: { fontSize: fontSize.body, color: colors.textMuted },
   noResults: {
     fontSize: fontSize.body,
     color: colors.textMuted,

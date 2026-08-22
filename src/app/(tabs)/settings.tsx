@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { Image, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
+import { Alert, Image, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import { getBusiness, updateBusiness } from '@/db/repositories/businessRepo'
+import { deleteAllData } from '@/db/repositories/dataRepo'
 import type { Business } from '@/db/schema'
 import { formatMoney } from '@/domain/money'
 import { messageForUser } from '@/errors'
@@ -23,18 +24,80 @@ export default function SettingsScreen() {
   const [business, setBusiness] = useState<Business | null>(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
+  const [deleteNote, setDeleteNote] = useState<string | null>(null)
 
   const reload = useCallback(() => setBusiness(getBusiness()), [])
   useFocusEffect(reload)
 
+  /**
+   * Two steps, because this cannot be undone and there is no cloud copy.
+   * The first dialog says what goes; the second is the point of no return.
+   */
+  const confirmDeleteEverything = () => {
+    Alert.alert(
+      'Delete all your data?',
+      'This removes every job, customer, vehicle, invoice, photo and signature ' +
+        'from this phone, along with your business details and logo.\n\n' +
+        'Invoices you have already sent are not affected — but nothing here can ' +
+        'be recovered afterwards. There is no backup.',
+      [
+        { text: 'Keep my data', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert(
+              'Last chance',
+              'Delete everything on this phone? This cannot be undone.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete everything', style: 'destructive', onPress: runDelete },
+              ],
+            ),
+        },
+      ],
+    )
+  }
+
+  const runDelete = () => {
+    const result = deleteAllData()
+    setDeleteNote(
+      result.complete
+        ? 'Everything has been deleted from this phone.'
+        : 'Your jobs and customers were deleted, but some photo files could not be ' +
+          'removed. Deleting the app will clear anything left behind.',
+    )
+    reload()
+  }
+
   if (!business) {
+    // Data deletion has to be reachable here too. A user can add customers,
+    // vehicles and jobs long before they ever create an invoice, and the
+    // business row is only written at that first invoice — so returning a bare
+    // empty state would leave them holding data with no way to erase it, which
+    // is the exact thing the App Store requires be available (docs/PRD.md §11).
     return (
-      <View style={styles.centred}>
-        <Text style={styles.title}>No business details yet</Text>
-        <Text style={styles.body}>
-          You will be asked for your business name the first time you create an invoice.
-        </Text>
-      </View>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <View style={styles.centredBlock}>
+          <Text style={styles.title}>No business details yet</Text>
+          <Text style={styles.body}>
+            You will be asked for your business name the first time you create an invoice.
+          </Text>
+        </View>
+
+        <Section title="Your data">
+          <Text style={styles.hint}>
+            Everything in this app is stored on this phone only. Nothing is uploaded, and
+            there is no account to sign into.
+          </Text>
+          {deleteNote ? <Text style={styles.body}>{deleteNote}</Text> : null}
+          <Button
+            label="Delete all my data"
+            variant="danger"
+            onPress={confirmDeleteEverything}
+          />
+        </Section>
+      </ScrollView>
     )
   }
 
@@ -195,6 +258,23 @@ export default function SettingsScreen() {
         </Text>
       </Section>
 
+      <Section title="Your data">
+        <Text style={styles.hint}>
+          Everything in this app is stored on this phone only. Your customers, jobs,
+          photos and invoices are never uploaded, and there is no account to sign into.
+        </Text>
+        <Text style={styles.hint}>
+          Voice notes are turned into text on this phone. The recording is never sent
+          anywhere, and a voice note can never fill in a price or an hour count.
+        </Text>
+        <Text style={styles.hint}>
+          Nothing you enter is shared until you tap Share on an invoice and choose where
+          to send it.
+        </Text>
+        {deleteNote ? <Text style={styles.body}>{deleteNote}</Text> : null}
+        <Button label="Delete all my data" variant="danger" onPress={confirmDeleteEverything} />
+      </Section>
+
       <Section title="Region">
         <Text style={styles.body}>
           {region.label} · {business.currencyCode} · {business.taxLabel} ·{' '}
@@ -212,6 +292,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingBottom: spacing.huge },
+  centredBlock: { gap: spacing.md, paddingVertical: spacing.xxl },
   centred: {
     flex: 1,
     alignItems: 'center',

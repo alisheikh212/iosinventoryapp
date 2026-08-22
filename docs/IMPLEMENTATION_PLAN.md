@@ -15,11 +15,11 @@ tokens and UI primitives · `src/domain/money.ts` and `totals.ts` **with tests**
 **Acceptance**
 - [x] `npx expo run:ios` launches in the simulator without warnings
 - [x] `npm run typecheck` and `npm test` pass (91 tests)
-- [ ] `npm run lint` configured and passing
+- [x] `npm run lint` configured and passing *(expo lint, clean)*
 - [ ] Migrations run on a fresh install and on an existing database
 - [x] Money and totals have full unit coverage including rounding edges
 - [x] No text below 17pt and no touch target below 56pt in the primitives
-- [ ] Error boundary and logging helper
+- [x] Error boundary and logging helper *(verified by deliberately throwing)*
 
 **Done beyond M0 scope** (pulled forward because the invoice is the highest
 risk artifact — PRD R2): invoice view model, HTML escaping helpers, the
@@ -262,13 +262,35 @@ Sentry · PostHog with the taxonomy from PRD §12 · resume-unfinished-job flow 
 full error-scenario pass · App Store assets · privacy policy and support page.
 
 **Acceptance**
-- [ ] Every scenario in PRD §10 verified by deliberately causing it
-- [ ] No PII in any analytics event or crash report — verified by inspection
-- [ ] Account/data deletion present *(App Store rejection trigger without it)*
-- [ ] Privacy policy and support URLs live
+- [~] Every scenario in PRD §10 — see the table below
+- [x] No PII in any analytics event or crash report — enforced by the types,
+      not by discipline, and covered by tests
+- [x] Account/data deletion present *(App Store rejection trigger without it)*
+- [~] Privacy policy written (docs/PRIVACY.md); **hosting it and the support
+      email address are Ali's** — Apple needs both as live URLs
 - [ ] Tested on a physical iPhone: WhatsApp share, camera, signature with a
       finger, voice in a noisy environment
 - [ ] Tested on iOS 17 (requires downloading the older simulator runtime)
+
+### PRD §10 scenarios
+
+| Scenario | State |
+|---|---|
+| App crash / force-quit mid-job | **Verified.** "Unfinished job" banner offers to resume, and correctly ignores an empty draft created by an accidental "New job" |
+| PDF generation fails | **Implemented.** Caught as `PdfGenerationError`, job untouched, retry offered. Not deliberately caused |
+| PDF file deleted or corrupt | **Verified.** The PDF is re-rendered from the job record on every share — the same invoice regenerated from 33KB to 318KB after photos were added, so nothing reads the old file |
+| Photo capture with full storage | **Implemented and unit-tested** (`requiredBytesFor` scales with the payload). Not deliberately caused — filling a simulator's disk is not a safe thing to do to the host |
+| No internet during a job | **Verified by inspection.** Exactly one `fetch` exists in the whole app, in the dormant voice client behind an unset env var. Offline is structural, not incidental. A dev build needs the network for Metro, so pulling the plug would only have tested Metro |
+| Voice transcription fails | **Implemented**, and the local/remote contract is covered by tests. Real speech still unverified — needs a human voice |
+| Subscription validation fails | **Not built.** M6 |
+| Invoice generated offline | **Verified by inspection**, same reasoning as "no internet" |
+
+### Built but not switched on
+
+Analytics (`src/analytics/`) and crash reporting (`src/log.ts`) are complete,
+typed and tested, but no sink is wired: **nothing leaves the device today.**
+That is why docs/PRIVACY.md can currently say so plainly. Both have a marked
+section in that policy that must be completed *before* a provider is enabled.
 
 ---
 
