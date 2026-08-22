@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Invoicing App",
+    "slug": "invoicing-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "invoicingapp",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.designqure.invoicingapp",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take before and after photos of the work you do, so you can attach them to the job.",
+        "NSPhotoLibraryUsageDescription": "Attach photos of the work you do to a job."
+      }
+    },
+    "android": {
+      "package": "com.designqure.invoicingapp",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#111827",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "17.0"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose your business logo, so it appears at the top of the invoices you send. Only the logo you pick is used — nothing else in your library is read."
+        }
+      ],
+      [
+        "@jamsch/expo-speech-recognition",
+        {
+          "microphonePermission": "Record a short voice note describing the job, so the app can fill in the details for you. The recording stays on your phone and is turned into text here.",
+          "speechRecognitionPermission": "Turn your spoken job note into text on this phone, so the app can fill in the customer, vehicle and work for you."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

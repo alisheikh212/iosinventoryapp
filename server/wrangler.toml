@@ -1,0 +1,20 @@
+name = "invoicing-voice"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Secrets — set with `npx wrangler secret put <NAME>`, never committed:
+#   ANTHROPIC_API_KEY       required
+#   REVENUECAT_SECRET_KEY   optional until the Apple Developer Program exists;
+#                           while unset the entitlement check allows everything,
+#                           which is fine locally and must not ship.
+
+[vars]
+DAILY_LIMIT = "200"
+
+# Per-device daily counter. Create with:
+#   npx wrangler kv namespace create VOICE_RATE_LIMIT
+# then paste the returned id below and uncomment.
+# [[kv_namespaces]]
+# binding = "VOICE_RATE_LIMIT"
+# id = "<paste id here>"

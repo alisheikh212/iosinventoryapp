@@ -1,0 +1,169 @@
+import { and, count, eq, gte, isNull } from 'drizzle-orm'
+import { calculateTotals } from '@/domain/totals'
+import { db } from '../client'
+import { newId, nowIso } from '../ids'
+import { invoice, job, type Business, type Invoice } from '../schema'
+import { allocateInvoiceNumber } from './businessRepo'
+import { getJob } from './jobRepo'
+
+/**
+ * Invoices. Everything on this row is frozen at finalise — the document has
+ * been sent to a third party, so later changes to the business profile, tax
+ * rate or template must never rewrite what the customer received
+ * (docs/DATA_MODEL.md).
+ */
+
+export class InvoiceError extends Error {}
+
+/** The business fields copied onto the invoice at finalise. */
+export type BusinessSnapshot = {
+  name: string
+  logoUri: string | null
+  phone: string | null
+  email: string | null
+  address: string | null
+  regionCode: string
+  distanceUnit: 'mi' | 'km'
+}
+
+export function snapshotOf(current: Business): BusinessSnapshot {
+  return {
+    name: current.name,
+    logoUri: current.logoUri,
+    phone: current.phone,
+    email: current.email,
+    address: current.address,
+    regionCode: current.regionCode,
+    distanceUnit: current.distanceUnit,
+  }
+}
+
+export function parseSnapshot(json: string): BusinessSnapshot {
+  return JSON.parse(json) as BusinessSnapshot
+}
+
+/**
+ * Turns a draft job into an invoice: computes totals, allocates the next
+ * number, and freezes both onto the row. Idempotent — finalising an already
+ * finalised job returns the existing invoice rather than burning a number.
+ */
+export function finaliseJob(jobId: string, business: Business): Invoice {
+  const existing = getInvoiceForJob(jobId)
+  if (existing) return existing
+
+  const detail = getJob(jobId)
+  if (!detail) throw new InvoiceError('That job no longer exists.')
+
+  const totals = calculateTotals({
+    parts: detail.parts.map((part) => ({
+      quantityCenti: part.quantityCenti,
+      unitCostMinor: part.unitCostMinor,
+    })),
+    labourHoursCenti: detail.job.labourHoursCenti,
+    labourRateMinor: detail.job.labourRateMinor,
+    taxEnabled: business.taxEnabled,
+    taxRateBps: business.taxRateBps,
+  })
+
+  const timestamp = nowIso()
+  const row = {
+    id: newId(),
+    jobId,
+    number: allocateInvoiceNumber(business),
+    issuedAt: timestamp,
+
+    subtotalMinor: totals.subtotalMinor,
+    taxMinor: totals.taxMinor,
+    totalMinor: totals.totalMinor,
+
+    currencyCode: business.currencyCode,
+    taxRateBps: business.taxEnabled ? business.taxRateBps : 0,
+    taxLabel: business.taxLabel,
+    templateId: business.templateId,
+    businessSnapshotJson: JSON.stringify(snapshotOf(business)),
+
+    paidAt: null,
+    pdfUri: null,
+
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+  }
+
+  db.insert(invoice).values(row).run()
+  db.update(job).set({ status: 'finalised', updatedAt: timestamp }).where(eq(job.id, jobId)).run()
+
+  return row
+}
+
+export function getInvoiceForJob(jobId: string): Invoice | null {
+  return (
+    db
+      .select()
+      .from(invoice)
+      .where(and(eq(invoice.jobId, jobId), isNull(invoice.deletedAt)))
+      .limit(1)
+      .all()[0] ?? null
+  )
+}
+
+export function getInvoice(id: string): Invoice | null {
+  return (
+    db
+      .select()
+      .from(invoice)
+      .where(and(eq(invoice.id, id), isNull(invoice.deletedAt)))
+      .limit(1)
+      .all()[0] ?? null
+  )
+}
+
+/** The PDF is regenerable, so this is a cache pointer rather than the record. */
+export function setInvoicePdfUri(id: string, pdfUri: string): void {
+  db.update(invoice)
+    .set({ pdfUri, updatedAt: nowIso() })
+    .where(eq(invoice.id, id))
+    .run()
+}
+
+/**
+ * Changes the design an issued invoice renders in.
+ *
+ * This is presentation only — nothing here touches the frozen totals or the
+ * business snapshot, so the rule that an invoice is never recomputed from live
+ * data still holds. The cached PDF is dropped because it was rendered with the
+ * previous template, and sharing it would send the design the user just
+ * rejected.
+ */
+export function setInvoiceTemplate(id: string, templateId: string): void {
+  db.update(invoice)
+    .set({ templateId, pdfUri: null, updatedAt: nowIso() })
+    .where(eq(invoice.id, id))
+    .run()
+}
+
+export function setInvoicePaid(id: string, paid: boolean): void {
+  const timestamp = nowIso()
+  db.update(invoice)
+    .set({ paidAt: paid ? timestamp : null, updatedAt: timestamp })
+    .where(eq(invoice.id, id))
+    .run()
+}
+
+/**
+ * Free-tier allowance, counted locally so it works offline.
+ *
+ * Deleted invoices still count — otherwise the limit is bypassed by deleting
+ * and re-issuing (docs/DATA_MODEL.md).
+ */
+export function countInvoicesThisMonth(now = new Date()): number {
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+
+  const result = db
+    .select({ value: count() })
+    .from(invoice)
+    .where(gte(invoice.issuedAt, startOfMonth))
+    .all()[0]
+
+  return result?.value ?? 0
+}

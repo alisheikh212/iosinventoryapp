@@ -1,0 +1,210 @@
+import { formatHours, formatMoney } from '@/domain/money'
+import { calculateTotals, partLineTotalMinor, type PartLine } from '@/domain/totals'
+
+/**
+ * Turns a job into everything a template needs to render, with every value
+ * already formatted. Templates do no arithmetic and no formatting — they place
+ * strings. That keeps the numbers testable without a simulator and means a
+ * template bug can never become a billing bug.
+ *
+ * Pure: no React, no database, no file system.
+ */
+
+export type InvoiceBusiness = {
+  name: string
+  logoDataUri: string | null
+  phone: string | null
+  email: string | null
+  address: string | null
+  currencyCode: string
+  taxEnabled: boolean
+  taxRateBps: number
+  taxLabel: string
+  distanceUnit: 'mi' | 'km'
+  plateLabel: string
+}
+
+export type InvoiceJobInput = {
+  number: string
+  issuedAt: Date
+  customer: { name: string; phone: string | null; email: string | null } | null
+  vehicle: {
+    year: number | null
+    make: string | null
+    model: string | null
+    plate: string | null
+  } | null
+  mileage: number | null
+  workItems: string[]
+  parts: (PartLine & { description: string })[]
+  labourHoursCenti: number
+  labourRateMinor: number
+  notes: string | null
+  signatureSvgPath: string | null
+  signedName: string | null
+  photoDataUris: string[]
+  includePhotos: boolean
+  /** Free tier only. The single organic distribution channel (PRD §2). */
+  showMadeWithFooter: boolean
+}
+
+export type InvoiceViewModel = {
+  number: string
+  issuedDate: string
+  business: {
+    name: string
+    logoDataUri: string | null
+    contactLines: string[]
+    addressLines: string[]
+  }
+  customer: { name: string; contactLines: string[] } | null
+  vehicle: { description: string; plateLabel: string; plate: string | null } | null
+  mileage: string | null
+  workItems: string[]
+  parts: { description: string; quantity: string; unitCost: string; total: string }[]
+  labour: { hours: string; rate: string; total: string } | null
+  totals: {
+    partsSubtotal: string
+    labour: string
+    subtotal: string
+    tax: { label: string; rate: string; amount: string } | null
+    total: string
+  }
+  notes: string | null
+  signature: { svgPath: string; name: string | null } | null
+  photoDataUris: string[]
+  showMadeWithFooter: boolean
+}
+
+export function buildInvoiceViewModel(
+  job: InvoiceJobInput,
+  business: InvoiceBusiness,
+  locale?: string,
+): InvoiceViewModel {
+  const currency = business.currencyCode
+  const money = (minor: number) => formatMoney(minor, currency, locale)
+
+  const totals = calculateTotals({
+    parts: job.parts,
+    labourHoursCenti: job.labourHoursCenti,
+    labourRateMinor: job.labourRateMinor,
+    taxEnabled: business.taxEnabled,
+    taxRateBps: business.taxRateBps,
+  })
+
+  const hasLabour = job.labourHoursCenti > 0 && job.labourRateMinor > 0
+
+  return {
+    number: job.number,
+    issuedDate: formatDate(job.issuedAt, locale),
+
+    business: {
+      name: business.name,
+      logoDataUri: business.logoDataUri,
+      contactLines: compact([business.phone, business.email]),
+      addressLines: splitLines(business.address),
+    },
+
+    customer: job.customer
+      ? {
+          name: job.customer.name,
+          contactLines: compact([job.customer.phone, job.customer.email]),
+        }
+      : null,
+
+    vehicle: job.vehicle
+      ? {
+          description: describeVehicle(job.vehicle),
+          plateLabel: business.plateLabel,
+          plate: job.vehicle.plate,
+        }
+      : null,
+
+    mileage:
+      job.mileage === null
+        ? null
+        : `${job.mileage.toLocaleString(locale)} ${business.distanceUnit}`,
+
+    workItems: job.workItems.filter((item) => item.trim() !== ''),
+
+    parts: job.parts.map((part) => ({
+      description: part.description,
+      quantity: formatQuantity(part.quantityCenti),
+      unitCost: money(part.unitCostMinor),
+      total: money(partLineTotalMinor(part)),
+    })),
+
+    labour: hasLabour
+      ? {
+          hours: formatHours(job.labourHoursCenti),
+          rate: money(job.labourRateMinor),
+          total: money(totals.labourMinor),
+        }
+      : null,
+
+    totals: {
+      partsSubtotal: money(totals.partsSubtotalMinor),
+      labour: money(totals.labourMinor),
+      subtotal: money(totals.subtotalMinor),
+      tax: business.taxEnabled
+        ? {
+            label: business.taxLabel,
+            rate: formatTaxRate(business.taxRateBps),
+            amount: money(totals.taxMinor),
+          }
+        : null,
+      total: money(totals.totalMinor),
+    },
+
+    notes: job.notes?.trim() || null,
+
+    signature: job.signatureSvgPath
+      ? { svgPath: job.signatureSvgPath, name: job.signedName }
+      : null,
+
+    // Photos are excluded from the invoice unless the business has opted in
+    // (PRD §5) — a six-photo invoice is megabytes and WhatsApp mangles it.
+    photoDataUris: job.includePhotos ? job.photoDataUris : [],
+
+    showMadeWithFooter: job.showMadeWithFooter,
+  }
+}
+
+function describeVehicle(vehicle: {
+  year: number | null
+  make: string | null
+  model: string | null
+}): string {
+  return compact([vehicle.year?.toString() ?? null, vehicle.make, vehicle.model]).join(' ')
+}
+
+function formatQuantity(quantityCenti: number): string {
+  const quantity = quantityCenti / 100
+  return Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2)
+}
+
+/** 2000 bps -> "20%", 825 bps -> "8.25%". */
+export function formatTaxRate(bps: number): string {
+  const percent = bps / 100
+  return `${Number.isInteger(percent) ? percent : Number(percent.toFixed(2))}%`
+}
+
+function formatDate(date: Date, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}
+
+function compact(values: (string | null | undefined)[]): string[] {
+  return values.filter((value): value is string => Boolean(value && value.trim() !== ''))
+}
+
+function splitLines(value: string | null): string[] {
+  if (!value) return []
+  return value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}

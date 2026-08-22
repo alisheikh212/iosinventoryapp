@@ -1,0 +1,368 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
+import { useCallback, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { formatMoney } from '@/domain/money'
+import { VoiceCapture } from '@/features/job/VoiceCapture'
+import { useJob } from '@/features/job/useJob'
+import { detectRegion } from '@/region/detect'
+import { regionFor } from '@/region/regions'
+import { Button } from '@/ui/Button'
+import { HoursField, MoneyField } from '@/ui/MoneyField'
+import { Section } from '@/ui/Section'
+import { TextField } from '@/ui/TextField'
+import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+
+/**
+ * The job screen: one scroll, a running total that is always visible, and a
+ * sticky call to action. Not a ten-step wizard — real jobs are not linear, and
+ * the total is the most-checked number on the screen (docs/PRD.md §5).
+ */
+export default function JobScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const router = useRouter()
+  const { detail, business, totals, actions, reload, savedCustomerCount, customerVehicleCount } =
+    useJob(id)
+
+  const [notesOpen, setNotesOpen] = useState(false)
+
+  // Pickers write straight to the job, so pull the changes back in on return.
+  useFocusEffect(
+    useCallback(() => {
+      reload()
+    }, [reload]),
+  )
+
+  if (!detail) {
+    return (
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        <View style={styles.centred}>
+          <Text style={styles.emptyBody}>This job could not be found.</Text>
+        </View>
+      </SafeAreaView>
+    )
+  }
+
+  // Before the business exists the job screen must still show the currency the
+  // invoice will actually use, so fall back to the detected region rather than
+  // the library default — otherwise amounts are entered in £ and billed in $.
+  const region = business ? regionFor(business.regionCode) : detectRegion()
+  const currency = business?.currencyCode ?? region.currencyCode
+  const money = (minor: number) => formatMoney(minor, currency)
+  const hasCustomer = detail.job.customerId !== null
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <View style={styles.totalBar}>
+        <Text style={styles.totalLabel}>Total</Text>
+        <Text style={styles.totalValue}>{money(totals.totalMinor)}</Text>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <VoiceCapture
+          actions={actions}
+          regionCode={region.code}
+          transcript={detail.job.voiceTranscript}
+        />
+
+        <Section title="Customer">
+          {!hasCustomer && savedCustomerCount > 0 ? (
+            <Button
+              label={`Choose saved customer (${savedCustomerCount})`}
+              variant="secondary"
+              onPress={() =>
+                router.push({ pathname: '/pick/customer', params: { jobId: detail.job.id } })
+              }
+            />
+          ) : null}
+          <TextField
+            label="Name"
+            value={detail.customer?.name ?? ''}
+            onCommit={actions.setCustomerName}
+            placeholder="John Smith"
+            autoCapitalize="words"
+          />
+          {hasCustomer ? (
+            <TextField
+              label="Phone"
+              value={detail.customer?.phone ?? ''}
+              onCommit={actions.setCustomerPhone}
+              placeholder="07700 900123"
+              keyboardType="phone-pad"
+            />
+          ) : null}
+        </Section>
+
+        {hasCustomer ? (
+          <Section title="Vehicle">
+            {customerVehicleCount > 1 || (customerVehicleCount > 0 && !detail.job.vehicleId) ? (
+              <Button
+                label={
+                  detail.job.vehicleId
+                    ? `Switch vehicle (${customerVehicleCount})`
+                    : `Choose saved vehicle (${customerVehicleCount})`
+                }
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/pick/vehicle',
+                    params: { jobId: detail.job.id, customerId: detail.job.customerId ?? '' },
+                  })
+                }
+              />
+            ) : null}
+            <View style={styles.row}>
+              <TextField
+                label="Year"
+                value={detail.vehicle?.year?.toString() ?? ''}
+                onCommit={(value) => actions.setVehicleField('year', value)}
+                placeholder="2018"
+                keyboardType="number-pad"
+                style={styles.rowNarrow}
+              />
+              <TextField
+                label="Make"
+                value={detail.vehicle?.make ?? ''}
+                onCommit={(value) => actions.setVehicleField('make', value)}
+                placeholder="Ford"
+                autoCapitalize="words"
+                style={styles.rowWide}
+              />
+            </View>
+            <TextField
+              label="Model"
+              value={detail.vehicle?.model ?? ''}
+              onCommit={(value) => actions.setVehicleField('model', value)}
+              placeholder="F-150"
+              autoCapitalize="words"
+            />
+            <View style={styles.row}>
+              <TextField
+                label={region.plateLabel}
+                value={detail.vehicle?.plate ?? ''}
+                onCommit={(value) => actions.setVehicleField('plate', value)}
+                placeholder="AB18 XYZ"
+                autoCapitalize="characters"
+                style={styles.rowWide}
+              />
+              <TextField
+                label={`Mileage (${region.distanceUnit})`}
+                value={detail.job.mileage?.toString() ?? ''}
+                onCommit={actions.setMileage}
+                placeholder="86500"
+                keyboardType="number-pad"
+                style={styles.rowWide}
+              />
+            </View>
+          </Section>
+        ) : null}
+
+        <Section title="Work performed">
+          {detail.workItems.map((item) => (
+            <View key={item.id} style={styles.lineRow}>
+              <TextField
+                label=""
+                value={item.description}
+                onCommit={(value) => actions.editWork(item.id, value)}
+                style={styles.grow}
+                fromVoice={item.fromVoice}
+              />
+              <RemoveButton onPress={() => actions.deleteWork(item.id)} label="Remove work item" />
+            </View>
+          ))}
+          <View style={styles.lineRow}>
+            <TextField
+              label=""
+              value=""
+              onCommit={actions.addWork}
+              clearOnCommit
+              placeholder="Oil change"
+              style={styles.grow}
+            />
+          </View>
+        </Section>
+
+        <Section title="Parts">
+          {detail.parts.map((part) => (
+            <View key={part.id} style={styles.partBlock}>
+              <View style={styles.lineRow}>
+                <TextField
+                  label=""
+                  value={part.description}
+                  onCommit={(value) => actions.editPart(part.id, { description: value })}
+                  placeholder="Brake pads"
+                  style={styles.grow}
+                />
+                <RemoveButton onPress={() => actions.deletePart(part.id)} label="Remove part" />
+              </View>
+              <View style={styles.row}>
+                <HoursField
+                  label="Qty"
+                  valueCenti={part.quantityCenti}
+                  onCommitCenti={(centi) => actions.editPart(part.id, { quantityCenti: centi })}
+                />
+                <MoneyField
+                  label="Unit price"
+                  valueMinor={part.unitCostMinor}
+                  currencyCode={currency}
+                  decimalSeparator={region.decimalSeparator}
+                  onCommitMinor={(minor) => actions.editPart(part.id, { unitCostMinor: minor })}
+                />
+              </View>
+            </View>
+          ))}
+          <Button label="+ Add part" variant="secondary" onPress={actions.addNewPart} />
+        </Section>
+
+        <Section title="Labour">
+          <View style={styles.row}>
+            <HoursField
+              label="Hours"
+              valueCenti={detail.job.labourHoursCenti}
+              onCommitCenti={actions.setLabourHours}
+            />
+            <MoneyField
+              label="Rate per hour"
+              valueMinor={detail.job.labourRateMinor}
+              currencyCode={currency}
+              decimalSeparator={region.decimalSeparator}
+              onCommitMinor={actions.setLabourRate}
+            />
+          </View>
+        </Section>
+
+        <Section
+          title="Notes"
+          collapsible
+          expanded={notesOpen || Boolean(detail.job.notes)}
+          onToggle={() => setNotesOpen(true)}
+          summary={null}
+        >
+          <TextField
+            label=""
+            value={detail.job.notes ?? ''}
+            onCommit={actions.setNotes}
+            placeholder="Anything the customer should know"
+            multiline
+          />
+        </Section>
+
+        <View style={styles.summaryBlock}>
+          <SummaryRow label="Parts" value={money(totals.partsSubtotalMinor)} />
+          <SummaryRow label="Labour" value={money(totals.labourMinor)} />
+          <SummaryRow label="Subtotal" value={money(totals.subtotalMinor)} />
+          {business?.taxEnabled ? (
+            <SummaryRow label={business.taxLabel} value={money(totals.taxMinor)} />
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <Button
+          label="GENERATE INVOICE"
+          emphasis="cta"
+          onPress={() =>
+            router.push({ pathname: '/invoice/[jobId]', params: { jobId: detail.job.id } })
+          }
+        />
+      </View>
+    </SafeAreaView>
+  )
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.summaryRow}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={styles.summaryValue}>{value}</Text>
+    </View>
+  )
+}
+
+function RemoveButton({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={12}
+      style={({ pressed }) => [styles.remove, pressed && styles.removePressed]}
+    >
+      <Text style={styles.removeGlyph}>×</Text>
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  centred: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  emptyBody: { fontSize: fontSize.body, color: colors.textMuted },
+
+  totalBar: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  totalLabel: {
+    fontSize: fontSize.body,
+    fontWeight: fontWeight.semibold,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  totalValue: {
+    fontSize: fontSize.heading,
+    fontWeight: fontWeight.bold,
+    color: colors.text,
+  },
+
+  scroll: { flex: 1 },
+  scrollContent: { paddingBottom: spacing.xxxl },
+
+  row: { flexDirection: 'row', gap: spacing.md },
+  rowNarrow: { flex: 1 },
+  rowWide: { flex: 2 },
+  grow: { flex: 1 },
+
+  lineRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  partBlock: {
+    gap: spacing.sm,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+
+  remove: {
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 28,
+  },
+  removePressed: { backgroundColor: colors.surface },
+  removeGlyph: { fontSize: 28, color: colors.textMuted, lineHeight: 30 },
+
+  summaryBlock: {
+    marginTop: spacing.xxl,
+    paddingHorizontal: spacing.xl,
+    gap: spacing.sm,
+  },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryLabel: { fontSize: fontSize.body, color: colors.textMuted },
+  summaryValue: { fontSize: fontSize.body, color: colors.text, fontWeight: fontWeight.semibold },
+
+  footer: {
+    padding: spacing.xl,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+})

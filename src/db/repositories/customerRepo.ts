@@ -1,0 +1,173 @@
+import { and, desc, eq, inArray, isNull, like, or } from 'drizzle-orm'
+import { db } from '../client'
+import { newId, nowIso } from '../ids'
+import { customer, vehicle, type Customer } from '../schema'
+
+/**
+ * Customers and their vehicles. Search matches the plate as well as the name,
+ * because "that black Transit, AB18 something" is how a mechanic actually
+ * remembers a job.
+ */
+
+export type CustomerDraft = {
+  name: string
+  phone?: string | null
+  email?: string | null
+  notes?: string | null
+}
+
+export function listCustomers(): Customer[] {
+  return db
+    .select()
+    .from(customer)
+    .where(isNull(customer.deletedAt))
+    .orderBy(customer.name)
+    .all()
+}
+
+export function getCustomer(id: string): Customer | null {
+  return (
+    db
+      .select()
+      .from(customer)
+      .where(and(eq(customer.id, id), isNull(customer.deletedAt)))
+      .limit(1)
+      .all()[0] ?? null
+  )
+}
+
+/** Matches customer name, or the make/model/plate of any of their vehicles. */
+export function searchCustomers(query: string): Customer[] {
+  const trimmed = query.trim()
+  if (trimmed === '') return listCustomers()
+  const pattern = `%${trimmed}%`
+
+  return db
+    .selectDistinct({
+      id: customer.id,
+      name: customer.name,
+      phone: customer.phone,
+      email: customer.email,
+      notes: customer.notes,
+      createdAt: customer.createdAt,
+      updatedAt: customer.updatedAt,
+      deletedAt: customer.deletedAt,
+    })
+    .from(customer)
+    .leftJoin(
+      vehicle,
+      and(eq(vehicle.customerId, customer.id), isNull(vehicle.deletedAt)),
+    )
+    .where(
+      and(
+        isNull(customer.deletedAt),
+        or(
+          like(customer.name, pattern),
+          like(customer.phone, pattern),
+          like(vehicle.plate, pattern),
+          like(vehicle.make, pattern),
+          like(vehicle.model, pattern),
+        ),
+      ),
+    )
+    .orderBy(customer.name)
+    .all()
+}
+
+export function createCustomer(draft: CustomerDraft): Customer {
+  const timestamp = nowIso()
+  const row = {
+    id: newId(),
+    name: draft.name.trim(),
+    phone: draft.phone?.trim() || null,
+    email: draft.email?.trim() || null,
+    notes: draft.notes?.trim() || null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+  }
+
+  db.insert(customer).values(row).run()
+  return row
+}
+
+export function updateCustomer(id: string, patch: Partial<CustomerDraft>): void {
+  db.update(customer)
+    .set({ ...patch, updatedAt: nowIso() })
+    .where(eq(customer.id, id))
+    .run()
+}
+
+/**
+ * Soft delete. Jobs and invoices keep their customer reference so historical
+ * invoices remain exactly as the customer received them.
+ */
+export function deleteCustomer(id: string): void {
+  const timestamp = nowIso()
+  db.update(customer)
+    .set({ deletedAt: timestamp, updatedAt: timestamp })
+    .where(eq(customer.id, id))
+    .run()
+  db.update(vehicle)
+    .set({ deletedAt: timestamp, updatedAt: timestamp })
+    .where(eq(vehicle.customerId, id))
+    .run()
+}
+
+export type CustomerSummary = {
+  customer: Customer
+  vehicleCount: number
+  /** Most recently updated vehicle, for the subtitle. */
+  leadVehicle: string | null
+}
+
+/**
+ * Customers with a one-line vehicle summary, in a single pass.
+ *
+ * Built here rather than in the list row so the screen does not issue a query
+ * per rendered row.
+ */
+export function listCustomerSummaries(query = ''): CustomerSummary[] {
+  const matches = query.trim() === '' ? listCustomers() : searchCustomers(query)
+  if (matches.length === 0) return []
+
+  const ids = matches.map((row) => row.id)
+  const vehicles = db
+    .select()
+    .from(vehicle)
+    .where(and(inArray(vehicle.customerId, ids), isNull(vehicle.deletedAt)))
+    .orderBy(desc(vehicle.updatedAt))
+    .all()
+
+  const byCustomer = new Map<string, typeof vehicles>()
+  for (const row of vehicles) {
+    const existing = byCustomer.get(row.customerId)
+    if (existing) existing.push(row)
+    else byCustomer.set(row.customerId, [row])
+  }
+
+  return matches.map((row) => {
+    const owned = byCustomer.get(row.id) ?? []
+    const lead = owned[0]
+    return {
+      customer: row,
+      vehicleCount: owned.length,
+      leadVehicle: lead
+        ? [lead.year?.toString(), lead.make, lead.model].filter(Boolean).join(' ') ||
+          lead.plate ||
+          null
+        : null,
+    }
+  })
+}
+
+/** Most recently used customers, for the top of the picker on a new job. */
+export function recentCustomers(limit = 5): Customer[] {
+  return db
+    .select()
+    .from(customer)
+    .where(isNull(customer.deletedAt))
+    .orderBy(desc(customer.updatedAt))
+    .limit(limit)
+    .all()
+}
