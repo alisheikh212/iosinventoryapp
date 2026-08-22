@@ -49,6 +49,9 @@ The `@/*` path alias maps to `src/*`.
 │   │   ├── render.ts             viewModel + templateId → HTML string
 │   │   └── generate.ts           HTML → PDF via expo-print
 │   │
+│   ├── media/
+│   │   └── photos.ts            Capture, downscale, store, read back as data URI
+│   │
 │   ├── voice/
 │   │   ├── record.ts
 │   │   ├── queue.ts              Offline retry

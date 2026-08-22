@@ -1,4 +1,4 @@
-import { A4, PAGE_MARGINS, pdfFileName } from '@/invoice/generate'
+import { A4, PAGE_MARGINS, pdfFileName, requiredBytesFor } from '@/invoice/generate'
 
 /**
  * The filename is what the customer sees in WhatsApp or their mail client, so
@@ -85,5 +85,29 @@ describe('page geometry', () => {
   it('leaves the margins the templates are designed around', () => {
     // 14mm vertical, 12mm horizontal — matching @page in src/invoice/html.ts.
     expect(PAGE_MARGINS).toEqual({ top: 40, bottom: 40, left: 34, right: 34 })
+  })
+})
+
+/**
+ * The space check has to scale with the payload. A flat allowance was fine for
+ * a text invoice and wrong for one carrying six photos, which arrive as roughly
+ * 1.6MB of base64 held in the HTML and again in the PDF.
+ */
+describe('requiredBytesFor', () => {
+  const BASE = 3 * 1024 * 1024
+
+  it('asks for the base allowance when there are no photos', () => {
+    expect(requiredBytesFor([])).toBe(BASE)
+  })
+
+  it('grows with the encoded size of the photos', () => {
+    const photo = 'data:image/jpeg;base64,' + 'a'.repeat(200_000)
+    expect(requiredBytesFor([photo])).toBeGreaterThan(requiredBytesFor([]))
+    expect(requiredBytesFor([photo, photo])).toBeGreaterThan(requiredBytesFor([photo]))
+  })
+
+  it('reserves more than the photos themselves occupy, since they are held twice', () => {
+    const photo = 'x'.repeat(100_000)
+    expect(requiredBytesFor([photo])).toBeGreaterThanOrEqual(BASE + 200_000)
   })
 })

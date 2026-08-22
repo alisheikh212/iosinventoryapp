@@ -1,4 +1,7 @@
 import { parseSnapshot } from '@/db/repositories/invoiceRepo'
+import { listPhotos } from '@/db/repositories/photoRepo'
+import { getSignature } from '@/db/repositories/signatureRepo'
+import { readPhotosAsDataUris } from '@/media/photos'
 import type { JobWithRelations } from '@/db/repositories/jobRepo'
 import type { Business, Invoice } from '@/db/schema'
 import { regionFor } from '@/region/regions'
@@ -26,6 +29,7 @@ export function viewModelForInvoice(
 ): InvoiceViewModel {
   const snapshot = parseSnapshot(invoice.businessSnapshotJson)
   const region = regionFor(snapshot.regionCode)
+  const signature = getSignature(detail.job.id)
 
   return buildInvoiceViewModel(
     {
@@ -56,9 +60,16 @@ export function viewModelForInvoice(
       labourHoursCenti: detail.job.labourHoursCenti,
       labourRateMinor: detail.job.labourRateMinor,
       notes: detail.job.notes,
-      signatureSvgPath: null,
-      signedName: null,
-      photoDataUris: [],
+      signatureSvgPath: signature?.svgPath ?? null,
+      signedName: signature?.signedName ?? null,
+      // Files are read and base64-encoded only here, at the moment the document
+      // is built — the renderer has no filesystem access, and holding photos as
+      // data URIs anywhere else would bloat both the database and every screen
+      // that loads a job. Skipped entirely when the setting is off, so an
+      // invoice that will not show photos never pays to encode them.
+      photoDataUris: business.includePhotosOnInvoice
+        ? readPhotosAsDataUris(listPhotos(detail.job.id).map((photo) => photo.uri))
+        : [],
       includePhotos: business.includePhotosOnInvoice,
       showMadeWithFooter: options.showMadeWithFooter,
     },

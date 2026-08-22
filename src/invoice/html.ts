@@ -28,12 +28,23 @@ export function escapedLines(lines: string[]): string {
  * Only `data:` URIs are allowed for images. The renderer has no network access
  * by design — a remote URL would render as a broken image on an invoice that
  * has already been sent, and would leak that the invoice was opened.
+ *
+ * Whitespace inside the payload is stripped rather than rejected. Base64 from a
+ * file read arrives line-wrapped, and an exact-match pattern silently threw
+ * away every job photo: the invoice went out with a "Photos" heading and an
+ * empty page under it. Dropping an image must never be the quiet outcome of a
+ * formatting difference, so the payload is normalised and then validated.
  */
 export function safeDataUri(uri: string | null): string | null {
   if (!uri) return null
-  return /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(uri)
-    ? uri
-    : null
+
+  const match = /^(data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,)([\s\S]*)$/.exec(uri.trim())
+  if (!match) return null
+
+  const payload = match[2].replace(/\s+/g, '')
+  if (payload === '' || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) return null
+
+  return `${match[1]}${payload}`
 }
 
 /**

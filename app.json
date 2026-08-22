@@ -10,11 +10,7 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.designqure.invoicingapp",
-      "supportsTablet": false,
-      "infoPlist": {
-        "NSCameraUsageDescription": "Take before and after photos of the work you do, so you can attach them to the job.",
-        "NSPhotoLibraryUsageDescription": "Attach photos of the work you do to a job."
-      }
+      "supportsTablet": false
     },
     "android": {
       "package": "com.designqure.invoicingapp",
@@ -51,7 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose your business logo, so it appears at the top of the invoices you send. Only the logo you pick is used — nothing else in your library is read."
+          "photosPermission": "Attach photos of the work you have done to a job, and pick a logo for your invoices. Only the images you choose are used — nothing else in your library is read.",
+          "cameraPermission": "Take before and after photos of the work you do, so you can show the customer what was done and attach them to the invoice."
         }
       ],
       [

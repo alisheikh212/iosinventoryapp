@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import * as ImagePicker from 'expo-image-picker'
+import { UserFacingError } from '@/errors'
 
 /**
  * Business logo: pick, downscale, embed.
@@ -23,12 +24,7 @@ const MAX_EDGE_PX = 600
  */
 const MAX_DATA_URI_LENGTH = 400_000
 
-export class LogoError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'LogoError'
-  }
-}
+export class LogoError extends UserFacingError {}
 
 export type LogoPickResult =
   /** The user backed out of the picker. Not an error — say nothing. */
@@ -62,10 +58,14 @@ export async function pickLogo(): Promise<LogoPickResult> {
 
   try {
     const context = ImageManipulator.manipulate(asset.uri)
-    // Constrain the long edge only, so a wide logo is not squashed into a square.
-    context.resize(
-      asset.width >= asset.height ? { width: MAX_EDGE_PX } : { height: MAX_EDGE_PX },
-    )
+    // Only shrink, and constrain the long edge only so a wide logo is not
+    // squashed into a square. Enlarging a small logo would blur it and grow the
+    // data URI that rides on every invoice.
+    if (Math.max(asset.width, asset.height) > MAX_EDGE_PX) {
+      context.resize(
+        asset.width >= asset.height ? { width: MAX_EDGE_PX } : { height: MAX_EDGE_PX },
+      )
+    }
 
     const image = await context.renderAsync()
     const saved = await image.saveAsync({ format: SaveFormat.PNG, base64: true })

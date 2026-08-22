@@ -3,6 +3,8 @@ import { useCallback, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { formatMoney } from '@/domain/money'
+import { PhotoStrip } from '@/features/job/PhotoStrip'
+import { SignaturePad } from '@/features/job/SignaturePad'
 import { VoiceCapture } from '@/features/job/VoiceCapture'
 import { useJob } from '@/features/job/useJob'
 import { detectRegion } from '@/region/detect'
@@ -21,10 +23,23 @@ import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
 export default function JobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
-  const { detail, business, totals, actions, reload, savedCustomerCount, customerVehicleCount } =
-    useJob(id)
+  const {
+    detail,
+    business,
+    totals,
+    actions,
+    reload,
+    savedCustomerCount,
+    customerVehicleCount,
+    photos,
+    signature,
+    photoBusy,
+    photoError,
+  } = useJob(id)
 
   const [notesOpen, setNotesOpen] = useState(false)
+  const [photosOpen, setPhotosOpen] = useState(false)
+  const [signatureOpen, setSignatureOpen] = useState(false)
 
   // Pickers write straight to the job, so pull the changes back in on return.
   useFocusEffect(
@@ -233,6 +248,38 @@ export default function JobScreen() {
               onCommitMinor={actions.setLabourRate}
             />
           </View>
+        </Section>
+
+        <Section
+          title="Photos"
+          collapsible
+          expanded={photosOpen || photos.length > 0}
+          onToggle={() => setPhotosOpen(true)}
+          summary={photos.length > 0 ? `${photos.length} attached` : 'Before and after'}
+        >
+          <PhotoStrip
+            photos={photos}
+            busy={photoBusy}
+            error={photoError}
+            onAdd={actions.addPhoto}
+            onCycleKind={actions.cyclePhotoKind}
+            onMove={actions.movePhoto}
+            onRemove={actions.deletePhoto}
+          />
+        </Section>
+
+        <Section
+          title="Signature"
+          collapsible
+          expanded={signatureOpen || Boolean(signature)}
+          onToggle={() => setSignatureOpen(true)}
+          summary={signature ? 'Signed' : 'Optional sign-off'}
+        >
+          <SignaturePad
+            value={signature?.svgPath ?? null}
+            onSave={actions.signJob}
+            onClear={actions.clearSignature}
+          />
         </Section>
 
         <Section

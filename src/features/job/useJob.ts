@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { calculateTotals, type Totals } from '@/domain/totals'
+import { messageForUser } from '@/errors'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import { createCustomer, listCustomers, updateCustomer } from '@/db/repositories/customerRepo'
 import {
@@ -14,11 +15,25 @@ import {
   type JobWithRelations,
 } from '@/db/repositories/jobRepo'
 import {
+  addPhoto as insertPhotoRow,
+  listPhotos,
+  movePhoto as movePhotoRow,
+  removePhoto as deletePhotoRow,
+  setPhotoKind,
+  type PhotoKind,
+} from '@/db/repositories/photoRepo'
+import {
+  clearSignature as deleteSignatureRow,
+  getSignature,
+  saveSignature,
+} from '@/db/repositories/signatureRepo'
+import {
   createVehicle,
   listVehiclesForCustomer,
   updateVehicle,
 } from '@/db/repositories/vehicleRepo'
-import type { Business } from '@/db/schema'
+import type { Business, Photo, Signature } from '@/db/schema'
+import { capturePhoto, deletePhotoFile, type PhotoSource } from '@/media/photos'
 import type { VoiceExtraction } from '@/voice/extract'
 
 /**
@@ -40,6 +55,10 @@ export function useJob(jobId: string) {
   const [customerVehicleCount, setCustomerVehicleCount] = useState(() =>
     countVehiclesFor(getJob(jobId)?.job.customerId),
   )
+  const [photos, setPhotos] = useState<Photo[]>(() => listPhotos(jobId))
+  const [signature, setSignature] = useState<Signature | null>(() => getSignature(jobId))
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
 
   const reload = useCallback(() => {
     const next = getJob(jobId)
@@ -47,6 +66,8 @@ export function useJob(jobId: string) {
     setBusiness(getBusiness())
     setSavedCustomerCount(countCustomers())
     setCustomerVehicleCount(countVehiclesFor(next?.job.customerId))
+    setPhotos(listPhotos(jobId))
+    setSignature(getSignature(jobId))
   }, [jobId])
 
   /** Creates the customer on first use, so the user just types a name. */
@@ -202,6 +223,59 @@ export function useJob(jobId: string) {
       removePart(id, jobId)
       reload()
     },
+
+    // ------------------------------------------------------------- photos
+
+    async addPhoto(source: PhotoSource) {
+      setPhotoBusy(true)
+      setPhotoError(null)
+      try {
+        const result = await capturePhoto(source)
+        if (result.status === 'saved') {
+          // The first photo of a job is almost always the "before" shot; the
+          // rest are "after". Guessing right saves a tap on most jobs and is
+          // one tap to correct when it is wrong.
+          insertPhotoRow(jobId, result.uri, listPhotos(jobId).length === 0 ? 'before' : 'after')
+          reload()
+        }
+      } catch (error) {
+        setPhotoError(messageForUser(error, 'That photo could not be added.'))
+      } finally {
+        setPhotoBusy(false)
+      }
+    },
+
+    cyclePhotoKind(photo: Photo) {
+      const order: PhotoKind[] = ['before', 'after', 'other']
+      const next = order[(order.indexOf(photo.kind as PhotoKind) + 1) % order.length]
+      setPhotoKind(photo.id, next)
+      reload()
+    },
+
+    movePhoto(photo: Photo, direction: -1 | 1) {
+      movePhotoRow(jobId, photo.id, direction)
+      reload()
+    },
+
+    deletePhoto(photo: Photo) {
+      deletePhotoRow(photo.id)
+      // The row goes first: an orphaned file wastes a little space, but a row
+      // pointing at a deleted file would render a broken invoice.
+      deletePhotoFile(photo.uri)
+      reload()
+    },
+
+    // ---------------------------------------------------------- signature
+
+    signJob(svgPath: string) {
+      saveSignature(jobId, svgPath, detail?.customer?.name ?? null)
+      reload()
+    },
+
+    clearSignature() {
+      deleteSignatureRow(jobId)
+      reload()
+    },
   }
 
   const totals: Totals = calculateTotals({
@@ -223,6 +297,10 @@ export function useJob(jobId: string) {
     actions,
     savedCustomerCount,
     customerVehicleCount,
+    photos,
+    signature,
+    photoBusy,
+    photoError,
   }
 }
 

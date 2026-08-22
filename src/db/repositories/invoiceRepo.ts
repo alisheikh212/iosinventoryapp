@@ -1,4 +1,5 @@
 import { and, count, eq, gte, isNull } from 'drizzle-orm'
+import { UserFacingError } from '@/errors'
 import { calculateTotals } from '@/domain/totals'
 import { db } from '../client'
 import { newId, nowIso } from '../ids'
@@ -13,7 +14,7 @@ import { getJob } from './jobRepo'
  * (docs/DATA_MODEL.md).
  */
 
-export class InvoiceError extends Error {}
+export class InvoiceError extends UserFacingError {}
 
 /** The business fields copied onto the invoice at finalise. */
 export type BusinessSnapshot = {

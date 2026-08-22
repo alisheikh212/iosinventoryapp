@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
+import { UserFacingError } from '@/errors'
 import { renderInvoiceHtml } from './templates'
 import type { InvoiceViewModel } from './viewModel'
 
@@ -13,13 +14,12 @@ import type { InvoiceViewModel } from './viewModel'
  * (docs/PRD.md §10).
  */
 
-export class PdfGenerationError extends Error {
+export class PdfGenerationError extends UserFacingError {
   constructor(
     message: string,
     readonly cause?: unknown,
   ) {
     super(message)
-    this.name = 'PdfGenerationError'
   }
 }
 
@@ -45,8 +45,21 @@ export const PAGE_MARGINS = {
   right: Math.round(12 * MM_TO_PT),
 }
 
-/** Roughly 3 MB — enough headroom for a PDF with photos, plus slack. */
-const REQUIRED_FREE_BYTES = 3 * 1024 * 1024
+/** Headroom for a text-only invoice, plus slack. Photos are added on top. */
+const BASE_REQUIRED_BYTES = 3 * 1024 * 1024
+
+/**
+ * Space an invoice needs, in bytes.
+ *
+ * A flat allowance was wrong once photos existed: six of them arrive as ~1.6MB
+ * of base64, which is held in the HTML and again in the PDF. Sizing from the
+ * actual payload means a photo-heavy invoice is refused before it half-writes,
+ * while a text-only one is not blocked on a phone that has plenty of room.
+ */
+export function requiredBytesFor(photoDataUris: string[]): number {
+  const encoded = photoDataUris.reduce((total, uri) => total + uri.length, 0)
+  return BASE_REQUIRED_BYTES + encoded * 2
+}
 
 /** Long enough to identify a customer, short enough to read in a share sheet. */
 const MAX_NAME_CHARS = 30
@@ -96,7 +109,7 @@ export function pdfFileName(parts: {
   return `${stem || 'invoice'}.pdf`
 }
 
-function assertSpaceAvailable(): void {
+function assertSpaceAvailable(required: number): void {
   let available: number
   try {
     available = Paths.availableDiskSpace
@@ -107,7 +120,7 @@ function assertSpaceAvailable(): void {
     return
   }
 
-  if (available < REQUIRED_FREE_BYTES) {
+  if (available < required) {
     throw new PdfGenerationError(
       'Your phone is nearly out of storage, so the invoice could not be saved. ' +
         'Free up some space and try again — the job is saved.',
@@ -125,7 +138,7 @@ export async function generateInvoicePdf(
   vm: InvoiceViewModel,
   templateId: string,
 ): Promise<string> {
-  assertSpaceAvailable()
+  assertSpaceAvailable(requiredBytesFor(vm.photoDataUris))
 
   const html = renderInvoiceHtml(vm, templateId)
 

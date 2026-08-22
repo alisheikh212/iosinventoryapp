@@ -131,19 +131,46 @@ is still preserved. Reconsider if logo changes turn out to be common.
 
 ---
 
-## M3 — Proof of work
+## M3 — Proof of work — *complete*
 
 Before/after photos with compression · signature capture as SVG path ·
 optional photo page on the invoice behind the sticky business setting.
 
 **Acceptance**
-- [ ] Photos captured or picked, downscaled to ~1600px / ~200KB before storage
-- [ ] Photos labelled before/after and reorderable
-- [ ] Signature drawn with a finger, stored as an SVG path, embedded inline in
+- [x] Photos captured or picked, downscaled to ~1600px / ~200KB before storage
+      *(library path verified on device; the camera needs a real phone)*
+- [x] Photos labelled before/after and reorderable
+- [x] Signature drawn with a finger, stored as an SVG path, embedded inline in
       the invoice HTML
-- [ ] Photos excluded from the invoice by default; included when the setting
+- [x] Photos excluded from the invoice by default; included when the setting
       is on, without breaking any template's layout
-- [ ] Storage space checked before every write
+- [x] Storage space checked before every write
+
+**Verified on a device (2026-08-22).** Two photos added from the library,
+auto-labelled Before and After, reordered, signed with a finger, and the
+resulting A4 PDF pulled out of the app container: signature on page one, both
+photos on the photo page, 318KB.
+
+**Four defects found by doing that, none visible in tests:**
+
+1. **Photos never reached the invoice.** `File.base64()` is an *async* native
+   function; calling it without awaiting produced the string
+   `"[object Promise]"` for every photo. Non-empty, so the "Photos" heading
+   rendered — above a blank page. Now uses `base64Sync`.
+2. **The resize enlarged small images.** Constraining the long edge to exactly
+   1600px *upscaled* anything smaller: a 1400px photo came back bigger than the
+   original. Now only ever shrinks — the same flaw was in the logo path.
+3. **Raw native exceptions reached the user.** A failure surfaced as
+   "FunctionCallException … SyncFunctionDefinition.swift:94". Only errors that
+   extend `UserFacingError` (`src/errors.ts`) are shown now; everything else
+   gets a plain sentence.
+4. **Invoice numbers could collide.** The counter alone is not unique because
+   the prefix is editable — switching `INV-` → `JOB-` → `INV-` lands on numbers
+   already issued, and `invoice.number` is uniquely indexed. The allocator now
+   skips numbers already taken.
+
+**Not verifiable here.** Taking a photo with the camera: the simulator has no
+camera, so `launchCameraAsync` and its permission prompt need a real phone.
 
 ---
 

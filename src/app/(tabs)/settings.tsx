@@ -4,7 +4,8 @@ import { Image, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import { getBusiness, updateBusiness } from '@/db/repositories/businessRepo'
 import type { Business } from '@/db/schema'
 import { formatMoney } from '@/domain/money'
-import { LogoError, pickLogo } from '@/invoice/logo'
+import { messageForUser } from '@/errors'
+import { pickLogo } from '@/invoice/logo'
 import { TEMPLATES, type TemplateId } from '@/invoice/templates'
 import { regionFor } from '@/region/regions'
 import { Button } from '@/ui/Button'
@@ -50,9 +51,7 @@ export default function SettingsScreen() {
       const result = await pickLogo()
       if (result.status === 'picked') save({ logoUri: result.dataUri })
     } catch (caught) {
-      setLogoError(
-        caught instanceof LogoError ? caught.message : 'That image could not be used.',
-      )
+      setLogoError(messageForUser(caught, 'That image could not be used.'))
     } finally {
       setLogoBusy(false)
     }

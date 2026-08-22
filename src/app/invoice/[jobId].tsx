@@ -13,6 +13,7 @@ import {
 import { getJob, type JobWithRelations } from '@/db/repositories/jobRepo'
 import type { Business, Invoice } from '@/db/schema'
 import { formatMoney } from '@/domain/money'
+import { messageForUser } from '@/errors'
 import { viewModelForInvoice } from '@/features/invoice/buildViewModel'
 import { TemplatePicker } from '@/features/invoice/TemplatePicker'
 import { generateInvoicePdf, shareInvoicePdf } from '@/invoice/generate'
@@ -75,7 +76,7 @@ export default function InvoiceScreen() {
       finaliseJob(jobId, business)
       reload()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The invoice could not be created.')
+      setError(messageForUser(caught, 'The invoice could not be created. Your job is saved.'))
     }
   }
 
@@ -98,9 +99,7 @@ export default function InvoiceScreen() {
       reload()
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : 'The invoice could not be created. Your job is saved — try again.',
+        messageForUser(caught, 'The invoice could not be created. Your job is saved — try again.'),
       )
     } finally {
       setBusy(false)

@@ -130,7 +130,10 @@ Doing that turned up three defects no browser render could show: the PDF was
 US Letter rather than A4, the PDF had no page margins, and the on-screen
 preview had none either.
 
-Next up is M3 — proof-of-work photos and signature capture.
+M3 is also complete and device-verified: before/after photos with reordering,
+finger-drawn signatures stored as SVG paths, and both embedded in the invoice.
+
+Next up is M6 — monetization — which is blocked on the Apple Developer Program.
 
 See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what is done
 and what is next.
