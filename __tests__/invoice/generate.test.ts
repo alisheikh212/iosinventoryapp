@@ -5,26 +5,67 @@ import { A4, PAGE_MARGINS, pdfFileName } from '@/invoice/generate'
  * it has to be readable and safe on any filesystem — not a random identifier.
  */
 describe('pdfFileName', () => {
-  it('uses the invoice number', () => {
-    expect(pdfFileName('INV-0042')).toBe('INV-0042.pdf')
+  const base = { number: 'INV-0042', issuedIso: '2026-08-22', customerName: 'Dave Wilson' }
+
+  it('leads with the date, then the customer, then the number', () => {
+    expect(pdfFileName(base)).toBe('2026-08-22-Dave-Wilson-INV-0042.pdf')
   })
 
-  it('replaces characters that are unsafe in a filename', () => {
-    expect(pdfFileName('INV/0042')).toBe('INV-0042.pdf')
-    expect(pdfFileName('INV 0042')).toBe('INV-0042.pdf')
-    expect(pdfFileName('INV:0042*?')).toBe('INV-0042-.pdf')
+  it('sorts chronologically by name, which is why the date leads', () => {
+    const names = [
+      pdfFileName({ ...base, issuedIso: '2026-12-01', number: 'INV-0100' }),
+      pdfFileName({ ...base, issuedIso: '2026-02-09', number: 'INV-0003' }),
+      pdfFileName({ ...base, issuedIso: '2026-08-22' }),
+    ]
+    expect([...names].sort()).toEqual([
+      '2026-02-09-Dave-Wilson-INV-0003.pdf',
+      '2026-08-22-Dave-Wilson-INV-0042.pdf',
+      '2026-12-01-Dave-Wilson-INV-0100.pdf',
+    ])
   })
 
-  it('collapses runs of replacement characters', () => {
-    expect(pdfFileName('INV///0042')).toBe('INV-0042.pdf')
+  it('keeps non-English names readable rather than reducing them to punctuation', () => {
+    expect(pdfFileName({ ...base, customerName: 'Müller' })).toContain('Müller')
+    expect(pdfFileName({ ...base, customerName: 'Öztürk' })).toContain('Öztürk')
+    expect(pdfFileName({ ...base, customerName: "O'Brien" })).toContain('O-Brien')
+    expect(pdfFileName({ ...base, customerName: 'José Martínez' })).toContain('José-Martínez')
   })
 
-  it('keeps dots and underscores, which are safe', () => {
-    expect(pdfFileName('INV_2026.04')).toBe('INV_2026.04.pdf')
+  it('strips characters that are unsafe in a filename', () => {
+    const name = pdfFileName({ ...base, customerName: 'A/B:C*D?"<>|E' })
+    expect(name).not.toMatch(/[/\\:*?"<>|]/)
+    expect(name.endsWith('.pdf')).toBe(true)
+  })
+
+  it('collapses runs of separators rather than leaving gaps', () => {
+    expect(pdfFileName({ ...base, customerName: 'Dave   ---   Wilson' })).toBe(
+      '2026-08-22-Dave-Wilson-INV-0042.pdf',
+    )
+  })
+
+  it('truncates a very long customer name without losing the invoice number', () => {
+    const long = 'Bartholomew Fitzwilliam Montgomery Featherstonehaugh the Third'
+    const name = pdfFileName({ ...base, customerName: long })
+    expect(name).toContain('INV-0042')
+    expect(name.length).toBeLessThan(70)
+    expect(name).not.toContain('--')
+  })
+
+  it('omits the customer when a job has none, rather than leaving a gap', () => {
+    expect(pdfFileName({ ...base, customerName: null })).toBe('2026-08-22-INV-0042.pdf')
+    expect(pdfFileName({ ...base, customerName: '   ' })).toBe('2026-08-22-INV-0042.pdf')
+  })
+
+  it('omits a name that survives sanitising as nothing at all', () => {
+    expect(pdfFileName({ ...base, customerName: '???' })).toBe('2026-08-22-INV-0042.pdf')
+  })
+
+  it('still produces a usable name with only an invoice number', () => {
+    expect(pdfFileName({ number: 'INV-0042' })).toBe('INV-0042.pdf')
   })
 
   it('falls back rather than producing a nameless file', () => {
-    expect(pdfFileName('')).toBe('invoice.pdf')
+    expect(pdfFileName({ number: '' })).toBe('invoice.pdf')
   })
 })
 

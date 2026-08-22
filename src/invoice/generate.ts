@@ -48,13 +48,52 @@ export const PAGE_MARGINS = {
 /** Roughly 3 MB — enough headroom for a PDF with photos, plus slack. */
 const REQUIRED_FREE_BYTES = 3 * 1024 * 1024
 
+/** Long enough to identify a customer, short enough to read in a share sheet. */
+const MAX_NAME_CHARS = 30
+
 /**
- * Filesystem-safe name derived from the invoice number, so the file the
- * customer receives is "INV-0042.pdf" rather than a random identifier.
+ * Reduces a name to something safe in a filename on any filesystem, in an
+ * email attachment, and in a messaging app.
+ *
+ * Letters and digits survive, everything else becomes a single hyphen. The
+ * Unicode classes matter: this audience includes O'Brien, Müller and Öztürk,
+ * and an ASCII-only filter would turn their names into punctuation.
  */
-export function pdfFileName(invoiceNumber: string): string {
-  const safe = invoiceNumber.replace(/[^A-Za-z0-9._-]/g, '-').replace(/-+/g, '-')
-  return `${safe || 'invoice'}.pdf`
+function nameSegment(value: string): string {
+  return value
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, MAX_NAME_CHARS)
+    .replace(/-+$/, '')
+}
+
+/**
+ * The filename the customer receives and the user later has to find again.
+ *
+ * `2026-08-22-Dave-Wilson-INV-0001.pdf`
+ *
+ * Date first so a folder of invoices sorts chronologically by name; customer
+ * name next because that is what gets typed into a WhatsApp or Files search
+ * months later; invoice number last so the file still ties back to the books.
+ *
+ * The invoice *number* is untouched by this — it stays sequential, because
+ * that is what makes it a valid accounting reference (docs/DATA_MODEL.md).
+ * This is the label on the envelope, not the reference on the document.
+ */
+export function pdfFileName(parts: {
+  number: string
+  issuedIso?: string | null
+  customerName?: string | null
+}): string {
+  const segments = [
+    parts.issuedIso?.trim() || null,
+    parts.customerName ? nameSegment(parts.customerName) || null : null,
+    nameSegment(parts.number) || null,
+  ].filter((segment): segment is string => segment !== null && segment !== '')
+
+  const stem = segments.join('-').replace(/-+/g, '-')
+  return `${stem || 'invoice'}.pdf`
 }
 
 function assertSpaceAvailable(): void {
@@ -114,7 +153,14 @@ export async function generateInvoicePdf(
     const directory = new Directory(Paths.document, 'invoices')
     directory.create({ intermediates: true, idempotent: true })
 
-    const destination = new File(directory, pdfFileName(vm.number))
+    const destination = new File(
+      directory,
+      pdfFileName({
+        number: vm.number,
+        issuedIso: vm.issuedIso,
+        customerName: vm.customer?.name,
+      }),
+    )
     if (destination.exists) destination.delete()
 
     const source = new File(temporaryUri)

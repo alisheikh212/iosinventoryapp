@@ -187,6 +187,26 @@ logo or default template, every previously issued invoice must remain exactly
 as the customer received it. Recomputing totals from live data would silently
 rewrite history.
 
+**Invoice number vs. file name — two different things.**
+
+The `number` column stays a plain sequence (`INV-0001`, `INV-0002`, …). That is
+what makes it a valid accounting reference: unique, ordered, no gaps. Nothing
+descriptive goes into it.
+
+The **file name** is separate and exists to be found again — in Files, in a mail
+client, in a WhatsApp thread months later:
+
+```
+2026-08-22-Dave-Wilson-INV-0001.pdf
+```
+
+Date first, so a folder of invoices sorts chronologically by name. Customer
+name next, because that is what actually gets typed into a search box. Invoice
+number last, so the file still ties back to the books. Built by `pdfFileName`
+in `src/invoice/generate.ts`; the customer name is capped and reduced to letters
+and digits, keeping accented and non-English names intact rather than mangling
+them to punctuation.
+
 ### `voice_job` — queue for offline extraction
 
 | Column | Type | Notes |

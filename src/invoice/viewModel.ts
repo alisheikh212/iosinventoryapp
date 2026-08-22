@@ -51,6 +51,13 @@ export type InvoiceJobInput = {
 export type InvoiceViewModel = {
   number: string
   issuedDate: string
+  /**
+   * The issue date as `YYYY-MM-DD`, for the PDF filename.
+   *
+   * Deliberately not locale-formatted: it exists to sort chronologically in a
+   * file list, which `12 Aug 2026` does not.
+   */
+  issuedIso: string
   business: {
     name: string
     logoDataUri: string | null
@@ -97,6 +104,7 @@ export function buildInvoiceViewModel(
   return {
     number: job.number,
     issuedDate: formatDate(job.issuedAt, locale),
+    issuedIso: isoDate(job.issuedAt),
 
     business: {
       name: business.name,
@@ -184,6 +192,13 @@ function formatQuantity(quantityCenti: number): string {
 }
 
 /** 2000 bps -> "20%", 825 bps -> "8.25%". */
+/** Local calendar date as `YYYY-MM-DD` — not `toISOString`, which is UTC and
+ * can name the wrong day for a job finished late in the evening. */
+function isoDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 export function formatTaxRate(bps: number): string {
   const percent = bps / 100
   return `${Number.isInteger(percent) ? percent : Number(percent.toFixed(2))}%`

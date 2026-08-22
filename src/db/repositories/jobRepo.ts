@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, like, or, type SQL } from 'drizzle-orm'
 import { db } from '../client'
 import { newId, nowIso } from '../ids'
 import {
@@ -172,6 +172,35 @@ function selectJobRows(filter?: SQL, limit?: number): JobListRow[] {
 
 export function listRecentJobs(limit = 50): JobListRow[] {
   return selectJobRows(undefined, limit)
+}
+
+/**
+ * Finds a job by anything the user is likely to remember about it.
+ *
+ * Invoice number is in here because that is the reference a customer quotes
+ * back ("I'm calling about INV-0042") and, until now, the one thing in the app
+ * that could not be looked up. Date is matched as a `YYYY-MM-DD` prefix, so
+ * typing `2026-08` returns that month's work.
+ *
+ * `LIKE` is enough at this scale: a busy tradesperson does a few hundred jobs
+ * a year, and every column matched here is indexed or joined on one.
+ */
+export function searchJobs(query: string, limit = 50): JobListRow[] {
+  const trimmed = query.trim()
+  if (trimmed === '') return listRecentJobs(limit)
+
+  const pattern = `%${trimmed}%`
+  return selectJobRows(
+    or(
+      like(invoice.number, pattern),
+      like(customer.name, pattern),
+      like(vehicle.make, pattern),
+      like(vehicle.model, pattern),
+      like(vehicle.plate, pattern),
+      like(job.occurredAt, `${trimmed}%`),
+    ),
+    limit,
+  )
 }
 
 /** Service history — the reason a mechanic opens a vehicle at all. */
