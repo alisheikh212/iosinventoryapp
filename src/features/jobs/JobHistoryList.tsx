@@ -2,8 +2,10 @@ import { useRouter } from 'expo-router'
 import { StyleSheet, Text, View } from 'react-native'
 import type { JobListRow } from '@/db/repositories/jobRepo'
 import { formatMoney } from '@/domain/money'
-import { Row } from '@/ui/Row'
-import { colors, fontSize, spacing } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { Entrance } from '@/ui/motion'
+import { fontSize, spacing } from '@/ui/tokens'
+import { JobCard } from './JobCard'
 
 /**
  * Job history, shared by Home, customer detail and vehicle service history.
@@ -27,36 +29,36 @@ export function JobHistoryList({
   titleMode?: TitleMode
 }) {
   const router = useRouter()
+  const { colors } = useTheme()
 
   if (jobs.length === 0) {
-    return <Text style={styles.empty}>{emptyMessage}</Text>
+    return <Text style={[styles.empty, { color: colors.textMuted }]}>{emptyMessage}</Text>
   }
 
   return (
     <View style={styles.list}>
-      {jobs.map((row) => (
-        <Row
-          key={row.job.id}
-          title={titleFor(row, titleMode)}
-          subtitle={subtitleFor(row, titleMode)}
-          value={
-            row.invoiceTotalMinor === null
-              ? 'Draft'
-              : formatMoney(row.invoiceTotalMinor, currencyCode)
-          }
-          badge={
-            row.invoiceNumber
-              ? { label: row.paidAt ? 'Paid' : 'Unpaid', tone: row.paidAt ? 'paid' : 'unpaid' }
-              : null
-          }
-          onPress={() =>
-            router.push(
-              row.job.status === 'finalised'
-                ? { pathname: '/invoice/[jobId]', params: { jobId: row.job.id } }
-                : { pathname: '/job/[id]', params: { id: row.job.id } },
-            )
-          }
-        />
+      {jobs.map((row, index) => (
+        <Entrance key={row.job.id} index={index}>
+          <JobCard
+            title={titleFor(row, titleMode)}
+            subtitle={subtitleFor(row, titleMode)}
+            amount={
+              row.invoiceTotalMinor === null
+                ? '—'
+                : formatMoney(row.invoiceTotalMinor, currencyCode)
+            }
+            state={
+              row.invoiceNumber === null ? 'draft' : row.paidAt ? 'paid' : 'unpaid'
+            }
+            onPress={() =>
+              router.push(
+                row.job.status === 'finalised'
+                  ? { pathname: '/invoice/[jobId]', params: { jobId: row.job.id } }
+                  : { pathname: '/job/[id]', params: { id: row.job.id } },
+              )
+            }
+          />
+        </Entrance>
       ))}
     </View>
   )
@@ -78,15 +80,24 @@ function subtitleFor(row: JobListRow, mode: TitleMode): string {
   return [date, row.workSummary].filter(Boolean).join(' — ')
 }
 
+/**
+ * Drops the year for jobs in the current one.
+ *
+ * On a list row the year is almost always noise — every job is from this year —
+ * and it costs the width that the work description needs to stay readable.
+ */
 export function formatDate(iso: string): string {
+  const date = new Date(iso)
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+
   return new Intl.DateTimeFormat(undefined, {
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
-  }).format(new Date(iso))
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(date)
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.sm },
-  empty: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
+  list: { gap: spacing.md },
+  empty: { fontSize: fontSize.body, lineHeight: 24 },
 })

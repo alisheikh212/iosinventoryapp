@@ -1,6 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router'
-import { useCallback, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useCallback, useMemo, useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import Animated, {
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import {
@@ -10,27 +16,45 @@ import {
   searchJobs,
   type JobListRow,
 } from '@/db/repositories/jobRepo'
+import { formatMoney } from '@/domain/money'
 import { JobHistoryList } from '@/features/jobs/JobHistoryList'
 import { Button } from '@/ui/Button'
+import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/TextField'
-import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { Entrance, PressableScale, useCountUp } from '@/ui/motion'
+import { fontFamily, fontSize, spacing, tabularNumbers } from '@/ui/tokens'
 
 /**
- * Home. One obvious action, and the jobs you have already done beneath it.
+ * Home.
  *
- * The search box only appears once there are enough jobs to need it — on a new
+ * Opens on the one number a self-employed tradesperson actually wants — what is
+ * still owed to them — and puts the work underneath it. The old screen opened
+ * on a list and a button, which told them nothing they did not already know.
+ *
+ * The search box appears only once there are enough jobs to need it; on a new
  * phone it would be a control with nothing to find.
  */
 const SEARCH_APPEARS_AT = 5
 
+/** How far the header collapses as the list scrolls under it. */
+const HEADER_TRAVEL = 90
+
 export default function HomeScreen() {
   const router = useRouter()
+  const { colors } = useTheme()
+
   const [jobs, setJobs] = useState<JobListRow[]>([])
+  const [allJobs, setAllJobs] = useState<JobListRow[]>([])
   const [query, setQuery] = useState('')
-  const [totalJobs, setTotalJobs] = useState(0)
   const [currency, setCurrency] = useState('GBP')
   const [resumable, setResumable] = useState<JobListRow | null>(null)
   const [resumeDismissed, setResumeDismissed] = useState(false)
+
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y
+  })
 
   const load = useCallback((search: string) => {
     setJobs(search.trim() === '' ? listRecentJobs() : searchJobs(search))
@@ -38,13 +62,30 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setTotalJobs(listRecentJobs().length)
+      setAllJobs(listRecentJobs())
       setResumable(findResumableDraft())
       load(query)
       const business = getBusiness()
       if (business) setCurrency(business.currencyCode)
     }, [load, query]),
   )
+
+  /** Unpaid work — the question behind "how am I doing this month". */
+  const owedMinor = useMemo(
+    () =>
+      allJobs.reduce(
+        (total, row) =>
+          row.invoiceTotalMinor !== null && row.paidAt === null
+            ? total + row.invoiceTotalMinor
+            : total,
+        0,
+      ),
+    [allJobs],
+  )
+  const shownOwed = useCountUp(owedMinor)
+
+  const searching = query.trim() !== ''
+  const showSearch = allJobs.length >= SEARCH_APPEARS_AT || searching
 
   const onSearch = (value: string) => {
     setQuery(value)
@@ -57,103 +98,143 @@ export default function HomeScreen() {
     router.push({ pathname: '/job/[id]', params: { id: draft.id } })
   }
 
-  const searching = query.trim() !== ''
-  const showSearch = totalJobs >= SEARCH_APPEARS_AT || searching
+  // The label fades and the figure shrinks as the list rises, so the number a
+  // user opened the app for never quite leaves the screen.
+  const greetingStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, HEADER_TRAVEL * 0.6], [1, 0], 'clamp'),
+    transform: [
+      { translateY: interpolate(scrollY.value, [0, HEADER_TRAVEL], [0, -18], 'clamp') },
+    ],
+  }))
+
+  const figureStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: interpolate(scrollY.value, [0, HEADER_TRAVEL], [1, 0.72], 'clamp') },
+      { translateY: interpolate(scrollY.value, [0, HEADER_TRAVEL], [0, -30], 'clamp') },
+    ],
+  }))
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      {totalJobs === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>No jobs yet</Text>
-          <Text style={styles.emptyBody}>
-            Start a job at the vehicle. Add the work, the parts and the hours, then send
-            the invoice before you leave.
-          </Text>
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]} edges={['top']}>
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Animated.Text style={[styles.greeting, { color: colors.textMuted }, greetingStyle]}>
+            {allJobs.length === 0 ? 'Welcome' : 'Outstanding'}
+          </Animated.Text>
+          <Animated.Text
+            style={[styles.figure, { color: colors.text }, figureStyle]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {formatMoney(shownOwed, currency)}
+          </Animated.Text>
         </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-          {resumable && !resumeDismissed && !searching ? (
-            <View style={styles.resume}>
-              <Text style={styles.resumeTitle}>Unfinished job</Text>
-              <Text style={styles.resumeBody}>
+
+        {resumable && !resumeDismissed && !searching ? (
+          <Entrance>
+            <Card tone="accent" level={0} style={styles.resume}>
+              <Text style={[styles.resumeTitle, { color: colors.text }]}>Unfinished job</Text>
+              <Text style={[styles.resumeBody, { color: colors.textMuted }]}>
                 {[resumable.customerName, resumable.vehicleDescription, resumable.workSummary]
                   .filter(Boolean)
                   .join(' · ') || 'Started but not invoiced'}
               </Text>
-              <View style={styles.resumeActions}>
-                <Button
-                  label="Pick up where you left off"
-                  onPress={() =>
-                    router.push({ pathname: '/job/[id]', params: { id: resumable.job.id } })
-                  }
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setResumeDismissed(true)}
-                  style={styles.resumeDismiss}
-                >
-                  <Text style={styles.resumeDismissText}>Not now</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-
-          {showSearch ? (
-            <View style={styles.search}>
-              <TextField
-                value={query}
-                onChangeText={onSearch}
-                onCommit={onSearch}
-                placeholder="Name, plate, invoice number or date"
-                autoCapitalize="none"
+              <Button
+                label="Pick up where you left off"
+                variant="accent"
+                onPress={() =>
+                  router.push({ pathname: '/job/[id]', params: { id: resumable.job.id } })
+                }
               />
-            </View>
-          ) : null}
+              <PressableScale
+                accessibilityRole="button"
+                onPress={() => setResumeDismissed(true)}
+                style={styles.dismiss}
+              >
+                <Text style={[styles.dismissText, { color: colors.textMuted }]}>Not now</Text>
+              </PressableScale>
+            </Card>
+          </Entrance>
+        ) : null}
 
-          {searching && jobs.length === 0 ? (
-            <Text style={styles.noResults}>
+        {showSearch ? (
+          <TextField
+            value={query}
+            onChangeText={onSearch}
+            onCommit={onSearch}
+            placeholder="Name, plate, invoice number or date"
+            autoCapitalize="none"
+          />
+        ) : null}
+
+        {allJobs.length === 0 ? (
+          <Entrance>
+            <Card style={styles.empty}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>Your first job</Text>
+              <Text style={[styles.emptyBody, { color: colors.textMuted }]}>
+                Start it at the vehicle. Add the work, the parts and the hours, then send
+                the invoice before you drive off.
+              </Text>
+            </Card>
+          </Entrance>
+        ) : searching && jobs.length === 0 ? (
+          <Card style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>Nothing found</Text>
+            <Text style={[styles.emptyBody, { color: colors.textMuted }]}>
               Nothing matches “{query.trim()}”. Try a customer name, a registration, an
               invoice number like INV-0001, or a date like 2026-08.
             </Text>
-          ) : (
-            <JobHistoryList jobs={jobs} currencyCode={currency} emptyMessage="" />
-          )}
-        </ScrollView>
-      )}
+          </Card>
+        ) : (
+          <JobHistoryList jobs={jobs} currencyCode={currency} emptyMessage="" />
+        )}
+      </Animated.ScrollView>
 
-      <View style={styles.footer}>
-        <Button label="+ NEW JOB" emphasis="cta" onPress={startJob} />
+      <View style={[styles.footer, { backgroundColor: colors.canvas }]}>
+        <Button label="+  New job" emphasis="cta" onPress={startJob} />
       </View>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  empty: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
-  emptyTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.bold, color: colors.text },
-  emptyBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
-  list: { padding: spacing.lg, gap: spacing.md },
-  search: { paddingBottom: spacing.xs },
+  screen: { flex: 1 },
+  content: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.huge,
+    gap: spacing.lg,
+  },
 
-  resume: {
-    borderWidth: 2,
-    borderColor: colors.accent,
-    borderRadius: radius.md,
-    backgroundColor: colors.voiceTint,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  resumeTitle: { fontSize: fontSize.bodyLarge, fontWeight: fontWeight.bold, color: colors.text },
-  resumeBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 22 },
-  resumeActions: { gap: spacing.sm, paddingTop: spacing.xs },
-  resumeDismiss: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
-  resumeDismissText: { fontSize: fontSize.body, color: colors.textMuted },
-  noResults: {
+  header: { paddingTop: spacing.lg, paddingBottom: spacing.md },
+  greeting: {
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    color: colors.textMuted,
-    lineHeight: 24,
-    paddingVertical: spacing.xl,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
   },
-  footer: { padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.border },
+  figure: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.hero,
+    letterSpacing: -1.5,
+    marginTop: spacing.xs,
+    ...tabularNumbers,
+  },
+
+  resume: { gap: spacing.md },
+  resumeTitle: { fontFamily: fontFamily.displayBold, fontSize: fontSize.bodyLarge },
+  resumeBody: { fontSize: fontSize.body, lineHeight: 22 },
+  dismiss: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  dismissText: { fontSize: fontSize.body },
+
+  empty: { gap: spacing.sm },
+  emptyTitle: { fontFamily: fontFamily.displayBold, fontSize: fontSize.title },
+  emptyBody: { fontSize: fontSize.body, lineHeight: 24 },
+
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.md },
 })

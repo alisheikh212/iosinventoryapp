@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { formatMoney } from '@/domain/money'
 import { PhotoStrip } from '@/features/job/PhotoStrip'
@@ -13,7 +13,9 @@ import { Button } from '@/ui/Button'
 import { HoursField, MoneyField } from '@/ui/MoneyField'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { PressableScale, useCountUp } from '@/ui/motion'
+import { fontFamily, fontSize, spacing, tabularNumbers } from '@/ui/tokens'
 
 /**
  * The job screen: one scroll, a running total that is always visible, and a
@@ -23,6 +25,7 @@ import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
 export default function JobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
+  const { colors, elevation } = useTheme()
   const {
     detail,
     business,
@@ -41,6 +44,10 @@ export default function JobScreen() {
   const [photosOpen, setPhotosOpen] = useState(false)
   const [signatureOpen, setSignatureOpen] = useState(false)
 
+  // Above the early return below: hooks cannot run conditionally, and `totals`
+  // is computed whether or not the job was found.
+  const shownTotal = useCountUp(totals.totalMinor)
+
   // Pickers write straight to the job, so pull the changes back in on return.
   useFocusEffect(
     useCallback(() => {
@@ -50,9 +57,14 @@ export default function JobScreen() {
 
   if (!detail) {
     return (
-      <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <SafeAreaView
+        style={[styles.screen, { backgroundColor: colors.canvas }]}
+        edges={['bottom']}
+      >
         <View style={styles.centred}>
-          <Text style={styles.emptyBody}>This job could not be found.</Text>
+          <Text style={[styles.emptyBody, { color: colors.textMuted }]}>
+            This job could not be found.
+          </Text>
         </View>
       </SafeAreaView>
     )
@@ -67,10 +79,19 @@ export default function JobScreen() {
   const hasCustomer = detail.job.customerId !== null
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <View style={styles.totalBar}>
-        <Text style={styles.totalLabel}>Total</Text>
-        <Text style={styles.totalValue}>{money(totals.totalMinor)}</Text>
+    <SafeAreaView
+      style={[styles.screen, { backgroundColor: colors.canvas }]}
+      edges={['bottom']}
+    >
+      <View
+        style={[
+          styles.totalBar,
+          { backgroundColor: colors.surface, borderBottomColor: colors.border },
+          elevation(1),
+        ]}
+      >
+        <Text style={[styles.totalLabel, { color: colors.textMuted }]}>Total</Text>
+        <Text style={[styles.totalValue, { color: colors.text }]}>{money(shownTotal)}</Text>
       </View>
 
       <ScrollView
@@ -331,23 +352,25 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 }
 
 function RemoveButton({ onPress, label }: { onPress: () => void; label: string }) {
+  const { colors } = useTheme()
+
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={12}
-      style={({ pressed }) => [styles.remove, pressed && styles.removePressed]}
+      style={[styles.remove, { backgroundColor: colors.fill }]}
     >
-      <Text style={styles.removeGlyph}>×</Text>
-    </Pressable>
+      <Text style={[styles.removeGlyph, { color: colors.textMuted }]}>×</Text>
+    </PressableScale>
   )
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1 },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyBody: { fontSize: fontSize.body, color: colors.textMuted },
+  emptyBody: { fontSize: fontSize.body },
 
   totalBar: {
     flexDirection: 'row',
@@ -356,24 +379,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
   },
   totalLabel: {
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.semibold,
-    color: colors.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 1.2,
   },
   totalValue: {
+    fontFamily: fontFamily.display,
     fontSize: fontSize.heading,
-    fontWeight: fontWeight.bold,
-    color: colors.text,
+    letterSpacing: -0.8,
+    ...tabularNumbers,
   },
 
   scroll: { flex: 1 },
-  scrollContent: { paddingBottom: spacing.xxxl },
+  scrollContent: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xxxl,
+    gap: spacing.section,
+  },
 
   row: { flexDirection: 'row', gap: spacing.md },
   rowNarrow: { flex: 1 },
@@ -381,12 +407,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
 
   lineRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  partBlock: {
-    gap: spacing.sm,
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
+  partBlock: { gap: spacing.sm, paddingBottom: spacing.md, borderBottomWidth: 1 },
 
   remove: {
     width: 56,
@@ -395,21 +416,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 28,
   },
-  removePressed: { backgroundColor: colors.surface },
-  removeGlyph: { fontSize: 28, color: colors.textMuted, lineHeight: 30 },
+  removeGlyph: { fontSize: 28, lineHeight: 30 },
 
-  summaryBlock: {
-    marginTop: spacing.xxl,
-    paddingHorizontal: spacing.xl,
-    gap: spacing.sm,
-  },
+  summaryBlock: { gap: spacing.sm },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  summaryLabel: { fontSize: fontSize.body, color: colors.textMuted },
-  summaryValue: { fontSize: fontSize.body, color: colors.text, fontWeight: fontWeight.semibold },
-
-  footer: {
-    padding: spacing.xl,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  summaryLabel: { fontSize: fontSize.body },
+  summaryValue: {
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.body,
+    ...tabularNumbers,
   },
+
+  footer: { padding: spacing.xl },
 })

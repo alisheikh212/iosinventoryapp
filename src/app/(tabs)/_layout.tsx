@@ -1,41 +1,56 @@
 import { Ionicons } from '@expo/vector-icons'
 import { Tabs } from 'expo-router'
-import { colors, fontSize, fontWeight } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { fontFamily, fontSize } from '@/ui/tokens'
 
 /**
  * Three tabs, not five. Vehicles live inside customers rather than becoming a
  * separate database interface (docs/PRD.md §7).
+ *
+ * The icons switch between outline and filled with the active state rather than
+ * relying on tint alone, so the current tab is legible in bright sun and to
+ * anyone who does not separate the two colours easily.
  */
 export default function TabsLayout() {
+  const { colors } = useTheme()
+
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: colors.canvas },
         headerTintColor: colors.text,
         headerTitleStyle: {
+          fontFamily: fontFamily.displayBold,
           fontSize: fontSize.bodyLarge,
-          fontWeight: fontWeight.semibold,
         },
         headerShadowVisible: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: {
+          fontFamily: fontFamily.displaySemi,
           fontSize: 13,
-          fontWeight: fontWeight.semibold,
         },
         tabBarStyle: {
-          backgroundColor: colors.background,
+          backgroundColor: colors.surface,
           borderTopColor: colors.border,
+          borderTopWidth: 1,
+          height: 88,
+          paddingTop: 8,
         },
-        sceneStyle: { backgroundColor: colors.background },
+        sceneStyle: { backgroundColor: colors.canvas },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Jobs',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="construct-outline" size={size} color={color} />
+          headerShown: false,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'construct' : 'construct-outline'}
+              size={size}
+              color={color}
+            />
           ),
         }}
       />
@@ -43,8 +58,8 @@ export default function TabsLayout() {
         name="customers"
         options={{
           title: 'Customers',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="people-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'people' : 'people-outline'} size={size} color={color} />
           ),
         }}
       />
@@ -52,8 +67,12 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'settings' : 'settings-outline'}
+              size={size}
+              color={color}
+            />
           ),
         }}
       />

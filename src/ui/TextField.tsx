@@ -5,9 +5,17 @@ import {
   TextInput,
   View,
   type KeyboardTypeOptions,
+  type StyleProp,
   type ViewStyle,
 } from 'react-native'
-import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from './theme'
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
+import { useTheme } from './ThemeProvider'
+import { duration, fontFamily, fontSize, MIN_TOUCH_TARGET, radius, spacing } from './tokens'
 
 /**
  * Text entry that holds its own draft while the user types and commits on blur.
@@ -15,7 +23,14 @@ import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from 
  * The app autosaves per field rather than on an explicit save, so `onCommit`
  * writes straight to SQLite. Keeping the draft local means a re-render from
  * that write cannot yank characters out from under the keyboard.
+ *
+ * Visually these are filled rather than outlined. An outline at rest competes
+ * with every card edge on the screen; a soft fill reads as "you can type here"
+ * without adding another line to the page. The border only appears on focus,
+ * where it has a job to do.
  */
+
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput)
 
 type Props = {
   label?: string
@@ -33,7 +48,7 @@ type Props = {
   clearOnCommit?: boolean
   /** Marks a value that came from a voice note, so it invites checking. */
   fromVoice?: boolean
-  style?: ViewStyle
+  style?: StyleProp<ViewStyle>
 }
 
 export function TextField({
@@ -49,9 +64,11 @@ export function TextField({
   fromVoice = false,
   style,
 }: Props) {
+  const { colors } = useTheme()
   const [draft, setDraft] = useState(value)
   const [focused, setFocused] = useState(false)
   const [adopted, setAdopted] = useState(value)
+  const focus = useSharedValue(0)
 
   // Adopt external changes (a voice fill, a reset) but never while typing.
   // Adjusted during render rather than in an effect, so the field never paints
@@ -61,18 +78,35 @@ export function TextField({
     setDraft(value)
   }
 
+  // A field appears both on the canvas and inside a white card, so its resting
+  // state is a surface with a hairline rather than a tinted fill — a fill that
+  // reads on one background disappears on the other.
+  const resting = fromVoice ? colors.voiceTint : colors.surface
+  const restingBorder = fromVoice ? colors.accent : colors.border
+
+  const animated = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(focus.get(), [0, 1], [restingBorder, colors.accent]),
+    backgroundColor: interpolateColor(focus.get(), [0, 1], [resting, colors.surface]),
+  }))
+
   return (
     <View style={[styles.container, style]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
-      <TextInput
+      {label ? (
+        <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
+      ) : null}
+      <AnimatedTextInput
         value={draft}
         onChangeText={(next) => {
           setDraft(next)
           onChangeText?.(next)
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true)
+          focus.set(withTiming(1, { duration: duration.fast }))
+        }}
         onBlur={() => {
           setFocused(false)
+          focus.set(withTiming(0, { duration: duration.fast }))
           onCommit(draft)
           if (clearOnCommit) setDraft('')
         }}
@@ -83,46 +117,29 @@ export function TextField({
         autoCorrect={false}
         multiline={multiline}
         accessibilityLabel={label ?? placeholder}
-        style={[
-          styles.input,
-          multiline && styles.multiline,
-          fromVoice && styles.fromVoice,
-          focused && styles.focused,
-        ]}
+        style={[styles.input, { color: colors.text }, multiline && styles.multiline, animated]}
       />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: spacing.xs,
-  },
+  container: { gap: spacing.sm },
   label: {
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.semibold,
-    color: colors.textMuted,
+    letterSpacing: 0.2,
   },
   input: {
     minHeight: MIN_TOUCH_TARGET,
     borderWidth: 1.5,
-    borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     fontSize: fontSize.bodyLarge,
-    color: colors.text,
-    backgroundColor: colors.background,
   },
   multiline: {
     minHeight: MIN_TOUCH_TARGET * 1.6,
     textAlignVertical: 'top',
-  },
-  focused: {
-    borderColor: colors.primary,
-  },
-  fromVoice: {
-    backgroundColor: colors.voiceTint,
-    borderColor: colors.accent,
   },
 })

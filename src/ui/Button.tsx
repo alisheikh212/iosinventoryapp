@@ -1,25 +1,37 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type ViewStyle } from 'react-native'
-import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, PRIMARY_CTA_HEIGHT, radius, spacing } from './theme'
+import { ActivityIndicator, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { useTheme } from './ThemeProvider'
+import { PressableScale } from './motion'
+import {
+  fontFamily,
+  fontSize,
+  MIN_TOUCH_TARGET,
+  PRIMARY_CTA_HEIGHT,
+  radius,
+  spacing,
+} from './tokens'
 
-type Variant = 'primary' | 'secondary' | 'accent' | 'danger'
+/**
+ * Buttons.
+ *
+ * Pill-shaped, because a fully rounded action is the clearest "this is
+ * tappable" signal at arm's length and it is the shape the soft-modern register
+ * is built on. Every one compresses under a thumb, which on a phone held in one
+ * oily hand is often the only confirmation the tap registered at all.
+ */
+
+type Variant = 'primary' | 'secondary' | 'accent' | 'danger' | 'ghost'
 
 type Props = {
   label: string
   onPress: () => void
   variant?: Variant
-  /** Primary calls to action are taller than the minimum touch target. */
+  /** `cta` is the one action a screen exists for — taller and heavier. */
   emphasis?: 'normal' | 'cta'
   disabled?: boolean
   loading?: boolean
-  accessibilityLabel?: string
+  /** Sits inline with siblings rather than filling the width. */
+  inline?: boolean
   style?: ViewStyle
-}
-
-const backgroundFor: Record<Variant, { rest: string; pressed: string; text: string }> = {
-  primary: { rest: colors.primary, pressed: colors.primaryPressed, text: colors.textInverse },
-  accent: { rest: colors.accent, pressed: colors.accentPressed, text: colors.textInverse },
-  secondary: { rest: colors.surface, pressed: colors.surfaceSunken, text: colors.text },
-  danger: { rest: colors.danger, pressed: '#991B1B', text: colors.textInverse },
 }
 
 export function Button({
@@ -29,70 +41,87 @@ export function Button({
   emphasis = 'normal',
   disabled = false,
   loading = false,
-  accessibilityLabel,
+  inline = false,
   style,
 }: Props) {
-  const palette = backgroundFor[variant]
+  const { colors, elevation } = useTheme()
   const isInactive = disabled || loading
+  const isCta = emphasis === 'cta'
+
+  const tones: Record<Variant, { background: string; text: string; border?: string }> = {
+    primary: { background: colors.primary, text: colors.textInverse },
+    accent: { background: colors.accent, text: '#FFFFFF' },
+    danger: { background: colors.danger, text: '#FFFFFF' },
+    secondary: {
+      background: colors.surfaceSunken,
+      text: colors.text,
+    },
+    ghost: { background: 'transparent', text: colors.accentText },
+  }
+  const tone = tones[variant]
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={isInactive}
+    <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isInactive, busy: loading }}
-      style={({ pressed }) => [
-        styles.base,
-        emphasis === 'cta' && styles.cta,
-        { backgroundColor: pressed ? palette.pressed : palette.rest },
-        variant === 'secondary' && styles.secondaryBorder,
+      accessibilityLabel={label}
+      disabled={isInactive}
+      onPress={onPress}
+      scaleTo={isCta ? 0.975 : 0.96}
+      style={[
+        styles.button,
+        { backgroundColor: tone.background },
+        isCta && styles.cta,
+        // Only the loud actions float; a secondary button that casts a shadow
+        // competes with the card it is sitting on.
+        (variant === 'primary' || variant === 'accent' || variant === 'danger') &&
+          !isInactive &&
+          elevation(isCta ? 2 : 1),
+        tone.border ? { borderWidth: 1.5, borderColor: tone.border } : null,
+        inline && styles.inline,
         isInactive && styles.inactive,
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator color={palette.text} />
-      ) : (
-        <Text
-          style={[
-            styles.label,
-            emphasis === 'cta' && styles.ctaLabel,
-            { color: palette.text },
-          ]}
-          numberOfLines={1}
-        >
-          {label}
-        </Text>
-      )}
-    </Pressable>
+      <View style={styles.content}>
+        {loading ? (
+          <ActivityIndicator color={tone.text} />
+        ) : (
+          <Text
+            style={[
+              styles.label,
+              { color: tone.text },
+              isCta && styles.ctaLabel,
+            ]}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+        )}
+      </View>
+    </PressableScale>
   )
 }
 
 const styles = StyleSheet.create({
-  base: {
+  button: {
     minHeight: MIN_TOUCH_TARGET,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.md,
-    alignItems: 'center',
+    borderRadius: radius.pill,
     justifyContent: 'center',
+    paddingHorizontal: spacing.xxl,
   },
-  cta: {
-    minHeight: PRIMARY_CTA_HEIGHT,
-  },
-  secondaryBorder: {
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  inactive: {
-    opacity: 0.5,
-  },
+  cta: { minHeight: PRIMARY_CTA_HEIGHT },
+  inline: { alignSelf: 'flex-start' },
+  inactive: { opacity: 0.45 },
+  content: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
   label: {
-    fontSize: fontSize.bodyLarge,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.body,
+    letterSpacing: 0.2,
   },
   ctaLabel: {
-    fontSize: fontSize.title,
-    fontWeight: fontWeight.bold,
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.bodyLarge,
+    letterSpacing: 0.6,
   },
 })

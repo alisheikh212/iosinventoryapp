@@ -1,11 +1,19 @@
+import { Ionicons } from '@expo/vector-icons'
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from './theme'
+import { StyleSheet, Text, View } from 'react-native'
+import { Card } from './Card'
+import { useTheme } from './ThemeProvider'
+import { PressableScale } from './motion'
+import { fontFamily, fontSize, MIN_TOUCH_TARGET, spacing } from './tokens'
 
 /**
- * A block of the job screen. Optional sections collapse to a single row so the
- * default view stays short — the job screen is one long scroll, not a wizard,
- * but it must not look intimidating on open (docs/PRD.md §5).
+ * A block of content, rendered as a card with its heading above it.
+ *
+ * Putting the heading outside the card rather than inside is what lets a screen
+ * read as a stack of distinct things instead of one long form. Optional
+ * sections collapse to a single row so the default view stays short — the job
+ * screen is one long scroll, not a wizard, but it must not look intimidating on
+ * open (docs/PRD.md §5).
  */
 
 type Props = {
@@ -16,6 +24,8 @@ type Props = {
   expanded?: boolean
   onToggle?: () => void
   summary?: string | null
+  /** Renders the children bare, for sections that supply their own surfaces. */
+  bare?: boolean
 }
 
 export function Section({
@@ -25,68 +35,75 @@ export function Section({
   expanded = true,
   onToggle,
   summary,
+  bare = false,
 }: Props) {
+  const { colors } = useTheme()
+
   if (collapsible && !expanded) {
     return (
-      <Pressable
+      <PressableScale
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityLabel={`Add ${title}`}
-        style={({ pressed }) => [styles.collapsedRow, pressed && styles.pressed]}
+        style={[styles.collapsed, { backgroundColor: colors.surface }]}
       >
-        <Text style={styles.collapsedLabel}>+ {title}</Text>
-        {summary ? <Text style={styles.summary}>{summary}</Text> : null}
-      </Pressable>
+        <View style={[styles.plus, { backgroundColor: colors.accentSoft }]}>
+          <Ionicons name="add" size={20} color={colors.accentText} />
+        </View>
+        <Text style={[styles.collapsedLabel, { color: colors.text }]}>{title}</Text>
+        {summary ? (
+          <Text style={[styles.summary, { color: colors.textMuted }]} numberOfLines={1}>
+            {summary}
+          </Text>
+        ) : null}
+      </PressableScale>
     )
   }
 
   return (
     <View style={styles.section}>
-      <Text style={styles.title}>{title}</Text>
-      <View style={styles.body}>{children}</View>
+      <Text style={[styles.title, { color: colors.textMuted }]}>{title}</Text>
+      {bare ? (
+        <View style={styles.body}>{children}</View>
+      ) : (
+        <Card>
+          <View style={styles.body}>{children}</View>
+        </Card>
+      )}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  section: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xl,
-  },
+  section: { gap: spacing.md },
   title: {
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.bold,
-    letterSpacing: 0.8,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
-    color: colors.textMuted,
-    marginBottom: spacing.md,
+    paddingLeft: spacing.xs,
   },
-  body: {
-    gap: spacing.md,
-  },
-  collapsedRow: {
+  body: { gap: spacing.lg },
+
+  collapsed: {
     minHeight: MIN_TOUCH_TARGET,
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.md,
+    borderRadius: 22,
     paddingHorizontal: spacing.lg,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.background,
+    gap: spacing.md,
   },
-  pressed: {
-    backgroundColor: colors.surface,
+  plus: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   collapsedLabel: {
+    flex: 1,
+    fontFamily: fontFamily.displayBold,
     fontSize: fontSize.bodyLarge,
-    fontWeight: fontWeight.semibold,
-    color: colors.text,
   },
-  summary: {
-    fontSize: fontSize.body,
-    color: colors.textMuted,
-  },
+  summary: { fontSize: fontSize.body, maxWidth: '45%', textAlign: 'right' },
 })

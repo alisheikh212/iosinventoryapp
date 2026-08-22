@@ -13,7 +13,8 @@ import { Button } from '@/ui/Button'
 import { MoneyField } from '@/ui/MoneyField'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
-import { colors, fontSize, fontWeight, radius, spacing } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { fontFamily, fontSize, radius, spacing } from '@/ui/tokens'
 
 /**
  * Business and invoice defaults. Everything here is optional — the app works
@@ -21,6 +22,7 @@ import { colors, fontSize, fontWeight, radius, spacing } from '@/ui/theme'
  * later rather than being demanded up front (docs/PRD.md §5).
  */
 export default function SettingsScreen() {
+  const { colors } = useTheme()
   const [business, setBusiness] = useState<Business | null>(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -77,20 +79,25 @@ export default function SettingsScreen() {
     // empty state would leave them holding data with no way to erase it, which
     // is the exact thing the App Store requires be available (docs/PRD.md §11).
     return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={[styles.screen, { backgroundColor: colors.canvas }]}
+        contentContainerStyle={styles.content}
+      >
         <View style={styles.centredBlock}>
-          <Text style={styles.title}>No business details yet</Text>
-          <Text style={styles.body}>
+          <Text style={[styles.title, { color: colors.text }]}>No business details yet</Text>
+          <Text style={[styles.body, { color: colors.textMuted }]}>
             You will be asked for your business name the first time you create an invoice.
           </Text>
         </View>
 
         <Section title="Your data">
-          <Text style={styles.hint}>
+          <Text style={[styles.hint, { color: colors.textMuted }]}>
             Everything in this app is stored on this phone only. Nothing is uploaded, and
             there is no account to sign into.
           </Text>
-          {deleteNote ? <Text style={styles.body}>{deleteNote}</Text> : null}
+          {deleteNote ? (
+            <Text style={[styles.body, { color: colors.textMuted }]}>{deleteNote}</Text>
+          ) : null}
           <Button
             label="Delete all my data"
             variant="danger"
@@ -121,7 +128,10 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={[styles.screen, { backgroundColor: colors.canvas }]}
+      contentContainerStyle={styles.content}
+    >
       <Section title="Logo">
         {business.logoUri ? (
           <View style={styles.logoFrame}>
@@ -133,11 +143,11 @@ export default function SettingsScreen() {
             />
           </View>
         ) : (
-          <Text style={styles.hint}>
+          <Text style={[styles.hint, { color: colors.textMuted }]}>
             Optional. A logo appears at the top of every invoice you send.
           </Text>
         )}
-        {logoError ? <Text style={styles.error}>{logoError}</Text> : null}
+        {logoError ? <Text style={[styles.error, { color: colors.danger }]}>{logoError}</Text> : null}
         <Button
           label={business.logoUri ? 'Change logo' : 'Add logo'}
           variant="secondary"
@@ -167,7 +177,7 @@ export default function SettingsScreen() {
             )
           })}
         </View>
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
           You can see each design on your own invoice before you send it — this just sets
           which one new invoices start with.
         </Text>
@@ -215,7 +225,7 @@ export default function SettingsScreen() {
           onCommit={(value) => save({ invoicePrefix: value.trim() || 'INV-' })}
           autoCapitalize="characters"
         />
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
           Next invoice will be {business.invoicePrefix}
           {String(business.nextInvoiceNumber).padStart(4, '0')}
         </Text>
@@ -223,7 +233,7 @@ export default function SettingsScreen() {
 
       <Section title="Tax">
         <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Charge {business.taxLabel}</Text>
+          <Text style={[styles.switchLabel, { color: colors.text }]}>Charge {business.taxLabel}</Text>
           <Switch
             value={business.taxEnabled}
             onValueChange={(value) => save({ taxEnabled: value })}
@@ -245,42 +255,42 @@ export default function SettingsScreen() {
 
       <Section title="Photos">
         <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Include photos on invoices</Text>
+          <Text style={[styles.switchLabel, { color: colors.text }]}>Include photos on invoices</Text>
           <Switch
             value={business.includePhotosOnInvoice}
             onValueChange={(value) => save({ includePhotosOnInvoice: value })}
             accessibilityLabel="Include photos on invoices"
           />
         </View>
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
           Off by default. Photos make the file much larger, which some messaging apps handle
           badly — turn this on if before and after shots are part of what you sell.
         </Text>
       </Section>
 
       <Section title="Your data">
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
           Everything in this app is stored on this phone only. Your customers, jobs,
           photos and invoices are never uploaded, and there is no account to sign into.
         </Text>
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
           Voice notes are turned into text on this phone. The recording is never sent
           anywhere, and a voice note can never fill in a price or an hour count.
         </Text>
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
           Nothing you enter is shared until you tap Share on an invoice and choose where
           to send it.
         </Text>
-        {deleteNote ? <Text style={styles.body}>{deleteNote}</Text> : null}
+        {deleteNote ? <Text style={[styles.body, { color: colors.textMuted }]}>{deleteNote}</Text> : null}
         <Button label="Delete all my data" variant="danger" onPress={confirmDeleteEverything} />
       </Section>
 
       <Section title="Region">
-        <Text style={styles.body}>
+        <Text style={[styles.body, { color: colors.textMuted }]}>
           {region.label} · {business.currencyCode} · {business.taxLabel} ·{' '}
           {region.distanceUnit === 'mi' ? 'miles' : 'kilometres'}
         </Text>
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
           Detected from your phone. Amounts are shown as{' '}
           {formatMoney(123456, business.currencyCode)}.
         </Text>
@@ -290,27 +300,25 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingBottom: spacing.huge },
-  centredBlock: { gap: spacing.md, paddingVertical: spacing.xxl },
-  centred: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xxl,
-    gap: spacing.md,
+  screen: { flex: 1 },
+  content: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.huge,
+    gap: spacing.section,
   },
-  title: { fontSize: fontSize.title, fontWeight: fontWeight.bold, color: colors.text },
-  body: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
-  hint: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 22 },
-  error: { fontSize: fontSize.body, color: colors.danger, lineHeight: 22 },
+  // Matches Section's own horizontal padding, so the heading lines up with
+  // every section below it rather than sitting against the screen edge.
+  centredBlock: { gap: spacing.md, paddingVertical: spacing.lg },
+  title: { fontFamily: fontFamily.display, fontSize: fontSize.heading, letterSpacing: -0.5 },
+  body: { fontSize: fontSize.body, lineHeight: 24 },
+  hint: { fontSize: fontSize.body, lineHeight: 22 },
+  error: { fontSize: fontSize.body, lineHeight: 22 },
 
   logoFrame: {
     height: 96,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.md,
@@ -324,5 +332,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 56,
   },
-  switchLabel: { fontSize: fontSize.bodyLarge, color: colors.text, flex: 1 },
+  switchLabel: {
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.bodyLarge,
+    flex: 1,
+  },
 })

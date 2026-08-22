@@ -1,3 +1,10 @@
+import {
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/manrope'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
@@ -6,63 +13,92 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { useDatabaseMigrations } from '@/db/client'
 import { logError } from '@/log'
 import { ErrorBoundary } from '@/ui/ErrorBoundary'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { ThemeProvider, useTheme } from '@/ui/ThemeProvider'
+import { fontFamily, fontSize, spacing } from '@/ui/tokens'
 
 export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <SafeAreaProvider>
+          <ErrorBoundary>
+            <AppShell />
+          </ErrorBoundary>
+        </SafeAreaProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  )
+}
+
+/**
+ * Sits inside the provider so it can read the active palette, and holds the app
+ * back until both the database and the typeface are ready.
+ *
+ * Waiting on the font matters more than it sounds. Without it the first frame
+ * renders every heading in the system font and reflows when Manrope arrives,
+ * which is one of the most obvious "cheap app" tells there is.
+ */
+function AppShell() {
+  const { colors, isDark } = useTheme()
   const { success, error } = useDatabaseMigrations()
+  const [fontsReady] = useFonts({
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+  })
 
   // A migration failure is the one error that can cost a user their jobs, so it
   // is worth a record even though the sink is only a console today.
   if (error) logError('db', 'migrations failed to apply', error)
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <StatusBar style="dark" />
-        <ErrorBoundary>
-          {error ? (
-            <Blocking
-              title="The app could not start"
-              body={
-                'Your jobs are still saved on this phone. Close the app completely and ' +
-                'open it again. If it still will not start, get in touch before ' +
-                'reinstalling — reinstalling erases the jobs on this device.'
-              }
-            />
-          ) : !success ? (
-            <Blocking spinner />
-          ) : (
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.background },
-              headerTintColor: colors.text,
-              headerTitleStyle: {
-                fontSize: fontSize.bodyLarge,
-                fontWeight: fontWeight.semibold,
-              },
-              headerBackTitle: 'Back',
-              headerShadowVisible: false,
-              contentStyle: { backgroundColor: colors.background },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="job/[id]" options={{ title: 'Job' }} />
-            <Stack.Screen name="invoice/[jobId]" options={{ title: 'Invoice' }} />
-            <Stack.Screen name="customer/[id]" options={{ title: 'Customer' }} />
-            <Stack.Screen name="vehicle/[id]" options={{ title: 'Vehicle' }} />
-            <Stack.Screen
-              name="pick/customer"
-              options={{ title: 'Choose customer', presentation: 'modal' }}
-            />
-            <Stack.Screen
-              name="pick/vehicle"
-              options={{ title: 'Choose vehicle', presentation: 'modal' }}
-            />
-          </Stack>
-          )}
-        </ErrorBoundary>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      {error ? (
+        <Blocking
+          title="The app could not start"
+          body={
+            'Your jobs are still saved on this phone. Close the app completely and open ' +
+            'it again. If it still will not start, get in touch before reinstalling — ' +
+            'reinstalling erases the jobs on this device.'
+          }
+        />
+      ) : !success || !fontsReady ? (
+        <Blocking spinner />
+      ) : (
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.canvas },
+            headerTintColor: colors.text,
+            headerTitleStyle: {
+              fontFamily: fontFamily.displayBold,
+              fontSize: fontSize.bodyLarge,
+            },
+            headerBackTitle: 'Back',
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: colors.canvas },
+            // A horizontal push reads as "further in", which is what every one
+            // of these routes is.
+            animation: 'slide_from_right',
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="job/[id]" options={{ title: 'Job' }} />
+          <Stack.Screen name="invoice/[jobId]" options={{ title: 'Invoice' }} />
+          <Stack.Screen name="customer/[id]" options={{ title: 'Customer' }} />
+          <Stack.Screen name="vehicle/[id]" options={{ title: 'Vehicle' }} />
+          <Stack.Screen
+            name="pick/customer"
+            options={{ title: 'Choose customer', presentation: 'modal' }}
+          />
+          <Stack.Screen
+            name="pick/vehicle"
+            options={{ title: 'Choose vehicle', presentation: 'modal' }}
+          />
+        </Stack>
+      )}
+    </>
   )
 }
 
@@ -79,11 +115,13 @@ function Blocking({
   body?: string
   spinner?: boolean
 }) {
+  const { colors } = useTheme()
+
   return (
-    <View style={styles.blocking}>
-      {spinner ? <ActivityIndicator size="large" color={colors.primary} /> : null}
-      {title ? <Text style={styles.title}>{title}</Text> : null}
-      {body ? <Text style={styles.body}>{body}</Text> : null}
+    <View style={[styles.blocking, { backgroundColor: colors.canvas }]}>
+      {spinner ? <ActivityIndicator size="large" color={colors.accent} /> : null}
+      {title ? <Text style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
+      {body ? <Text style={[styles.body, { color: colors.textMuted }]}>{body}</Text> : null}
     </View>
   )
 }
@@ -95,18 +133,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xxl,
     gap: spacing.lg,
-    backgroundColor: colors.background,
   },
   title: {
+    fontFamily: fontFamily.display,
     fontSize: fontSize.title,
-    fontWeight: fontWeight.bold,
-    color: colors.text,
     textAlign: 'center',
   },
-  body: {
-    fontSize: fontSize.body,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 24,
-  },
+  body: { fontSize: fontSize.body, textAlign: 'center', lineHeight: 24 },
 })
