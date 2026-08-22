@@ -5,14 +5,14 @@ import {
   type NativeSyntheticEvent,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native'
 import { WebView } from 'react-native-webview'
 import { renderInvoiceHtml, TEMPLATES, type TemplateId } from '@/invoice/templates'
 import type { InvoiceViewModel } from '@/invoice/viewModel'
-import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from '@/ui/theme'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from '@/ui/tokens'
 
 /**
  * Template carousel — swipe through the designs, tap to keep one.
@@ -34,6 +34,7 @@ type Props = {
 }
 
 export function TemplatePicker({ viewModel, selectedId, onSelect }: Props) {
+  const styles = useStyles()
   const [pageWidth, setPageWidth] = useState(() => Dimensions.get('window').width - spacing.xl * 2)
   const [index, setIndex] = useState(() => {
     const found = TEMPLATES.findIndex((template) => template.id === selectedId)
@@ -131,7 +132,7 @@ export function TemplatePicker({ viewModel, selectedId, onSelect }: Props) {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: { gap: spacing.md },
   scroller: { marginHorizontal: -spacing.xl },
   page: { paddingHorizontal: spacing.xl },
@@ -167,4 +168,4 @@ const styles = StyleSheet.create({
   chooseSelected: { borderColor: colors.border, backgroundColor: colors.surface },
   chooseLabel: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.accent },
   chooseLabelSelected: { color: colors.textMuted },
-})
+}))

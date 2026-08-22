@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import { getCustomer } from '@/db/repositories/customerRepo'
 import { listJobsForVehicle, type JobListRow } from '@/db/repositories/jobRepo'
@@ -9,7 +9,8 @@ import type { Vehicle } from '@/db/schema'
 import { JobHistoryList } from '@/features/jobs/JobHistoryList'
 import { regionFor } from '@/region/regions'
 import { Section } from '@/ui/Section'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, fontWeight, spacing } from '@/ui/tokens'
 
 /**
  * Service history for one vehicle.
@@ -18,6 +19,7 @@ import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
  * "what did I do to this truck last time?" (docs/PRD.md §1).
  */
 export default function VehicleScreen() {
+  const styles = useStyles()
   const { id } = useLocalSearchParams<{ id: string }>()
   const navigation = useNavigation()
 
@@ -92,7 +94,7 @@ export default function VehicleScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingBottom: spacing.xxxl },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -112,4 +114,4 @@ const styles = StyleSheet.create({
   factValue: { color: colors.text, fontWeight: fontWeight.semibold },
 
   body: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
-})
+}))

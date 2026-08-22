@@ -331,7 +331,7 @@ export default function JobScreen() {
 
       <View style={styles.footer}>
         <Button
-          label="GENERATE INVOICE"
+          label="Generate invoice"
           emphasis="cta"
           onPress={() =>
             router.push({ pathname: '/invoice/[jobId]', params: { jobId: detail.job.id } })

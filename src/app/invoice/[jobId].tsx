@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getBusiness, createBusiness, updateBusiness } from '@/db/repositories/businessRepo'
 import {
@@ -20,9 +20,11 @@ import { generateInvoicePdf, shareInvoicePdf } from '@/invoice/generate'
 import type { TemplateId } from '@/invoice/templates'
 import { detectRegion } from '@/region/detect'
 import { Button } from '@/ui/Button'
+import { Card } from '@/ui/Card'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontFamily, fontSize, fontWeight, spacing, tabularNumbers } from '@/ui/tokens'
 
 /**
  * Finalise, generate, share.
@@ -32,6 +34,7 @@ import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
  * (docs/PRD.md §2).
  */
 export default function InvoiceScreen() {
+  const styles = useStyles()
   const { jobId } = useLocalSearchParams<{ jobId: string }>()
 
   // Synchronous reads, so the first render already has the real data.
@@ -121,14 +124,14 @@ export default function InvoiceScreen() {
             </Text>
           </View>
 
-          <View style={styles.summaryBlock}>
+          <Card style={styles.summaryBlock}>
             <Row label="Subtotal" value={money(invoice.subtotalMinor)} />
             {invoice.taxRateBps > 0 ? (
               <Row label={invoice.taxLabel} value={money(invoice.taxMinor)} />
             ) : null}
             <Row label="Total" value={money(invoice.totalMinor)} strong />
             <Row label="Status" value={invoice.paidAt ? 'Paid' : 'Unpaid'} />
-          </View>
+          </Card>
 
           {viewModel ? (
             <Section title="Design">
@@ -144,7 +147,7 @@ export default function InvoiceScreen() {
 
           <View style={styles.actions}>
             <Button
-              label={busy ? 'Preparing…' : 'SHARE INVOICE'}
+              label={busy ? 'Preparing…' : 'Share invoice'}
               emphasis="cta"
               loading={busy}
               onPress={generateAndShare}
@@ -167,7 +170,7 @@ export default function InvoiceScreen() {
           </Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.actions}>
-            <Button label="CREATE INVOICE" emphasis="cta" onPress={finalise} />
+            <Button label="Create invoice" emphasis="cta" onPress={finalise} />
           </View>
         </>
       )}
@@ -176,6 +179,7 @@ export default function InvoiceScreen() {
 }
 
 function BusinessSheet({ onCreated }: { onCreated: () => void }) {
+  const styles = useStyles()
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const region = detectRegion()
@@ -212,7 +216,7 @@ function BusinessSheet({ onCreated }: { onCreated: () => void }) {
 
       <View style={styles.actions}>
         <Button
-          label="SAVE AND CONTINUE"
+          label="Save and continue"
           emphasis="cta"
           disabled={name.trim() === ''}
           onPress={() => {
@@ -226,6 +230,7 @@ function BusinessSheet({ onCreated }: { onCreated: () => void }) {
 }
 
 function Screen({ children }: { children: React.ReactNode }) {
+  const styles = useStyles()
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -236,6 +241,7 @@ function Screen({ children }: { children: React.ReactNode }) {
 }
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  const styles = useStyles()
   return (
     <View style={styles.row}>
       <Text style={[styles.rowLabel, strong && styles.rowStrong]}>{label}</Text>
@@ -250,15 +256,15 @@ function describe(detail: JobWithRelations): string {
   return [v.year?.toString(), v.make, v.model].filter(Boolean).join(' ')
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, gap: spacing.lg },
 
   hero: { gap: spacing.xs, paddingVertical: spacing.lg },
   heroNumber: {
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 1,
+    letterSpacing: 1.4,
     color: colors.textMuted,
   },
   heroTotal: { fontSize: fontSize.display, fontWeight: fontWeight.bold, color: colors.text },
@@ -266,12 +272,21 @@ const styles = StyleSheet.create({
   body: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
   error: { fontSize: fontSize.body, color: colors.danger, lineHeight: 24 },
 
-  summaryBlock: { gap: spacing.sm },
+  summaryBlock: { gap: spacing.md },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   rowLabel: { fontSize: fontSize.body, color: colors.textMuted },
-  rowValue: { fontSize: fontSize.body, color: colors.text, fontWeight: fontWeight.semibold },
-  rowStrong: { fontSize: fontSize.bodyLarge, color: colors.text, fontWeight: fontWeight.bold },
+  rowValue: {
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.body,
+    color: colors.text,
+    ...tabularNumbers,
+  },
+  rowStrong: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.bodyLarge,
+    color: colors.text,
+  },
 
   regionRow: { paddingTop: spacing.xs },
   actions: { gap: spacing.md, paddingTop: spacing.lg },
-})
+}))

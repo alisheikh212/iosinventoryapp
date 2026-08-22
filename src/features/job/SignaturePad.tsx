@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
-import { PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { PanResponder, Text, View, type LayoutChangeEvent } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { Button } from '@/ui/Button'
-import { colors, fontSize, fontWeight, radius, spacing } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, fontWeight, radius, spacing } from '@/ui/tokens'
 
 /**
  * Sign-off on the bonnet, with a finger.
@@ -37,6 +39,8 @@ type Props = {
 }
 
 export function SignaturePad({ value, onSave, onClear }: Props) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   /**
    * Every stroke drawn since the pad was last cleared. The one being drawn is
    * simply the last entry, which avoids tracking in-progress state separately —
@@ -155,7 +159,7 @@ export function SignaturePad({ value, onSave, onClear }: Props) {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: { gap: spacing.md },
   pad: {
     // Matches the view box, so what is drawn is what is stored.
@@ -175,4 +179,4 @@ const styles = StyleSheet.create({
   },
   actions: { gap: spacing.sm },
   tooShort: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 22 },
-})
+}))

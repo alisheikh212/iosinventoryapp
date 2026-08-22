@@ -1,5 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated'
 import { getDeviceId } from '@/db/repositories/settingRepo'
 import { listCustomers } from '@/db/repositories/customerRepo'
 import { listVehiclesForCustomer, describeVehicle } from '@/db/repositories/vehicleRepo'
@@ -7,7 +17,9 @@ import type { JobActions } from '@/features/job/useJob'
 import { messageForFailure, VoiceError } from '@/voice/client'
 import { extract } from '@/voice/extract'
 import { useVoiceCapture } from '@/voice/useVoiceCapture'
-import { colors, fontSize, fontWeight, radius, spacing } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { useReducedMotion } from '@/ui/motion'
+import { fontFamily, fontSize, PRIMARY_CTA_HEIGHT, radius, spacing, spring } from '@/ui/tokens'
 
 /**
  * Hold to talk. The reason this app exists in a form a mechanic will actually
@@ -54,47 +66,80 @@ export function VoiceCapture({
   }
 
   const { state, partial, start, stop } = useVoiceCapture(handleTranscript)
+  const { colors } = useTheme()
+  const reduced = useReducedMotion()
   const listening = state === 'listening'
+
+  // The button breathes while it is listening. On a phone held at arm's length
+  // in a noisy yard this is often the only way to tell it is still recording.
+  const pulse = useSharedValue(0)
+  useEffect(() => {
+    if (listening && !reduced) {
+      pulse.set(
+        withRepeat(
+          withSequence(
+            withTiming(1, { duration: 620, easing: Easing.inOut(Easing.quad) }),
+            withTiming(0, { duration: 620, easing: Easing.inOut(Easing.quad) }),
+          ),
+          -1,
+          false,
+        ),
+      )
+    } else {
+      cancelAnimation(pulse)
+      pulse.set(withSpring(0, spring.gentle))
+    }
+  }, [listening, reduced, pulse])
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + pulse.get() * 0.03 }],
+    opacity: 1 - pulse.get() * 0.12,
+  }))
 
   return (
     <View style={styles.container}>
-      <Pressable
+      <AnimatedPressable
         onPressIn={start}
         onPressOut={stop}
         disabled={busy}
         accessibilityRole="button"
         accessibilityLabel="Hold to describe the job out loud"
         accessibilityHint="Hold this button and say the customer, the vehicle and the work you did"
-        style={({ pressed }) => [
+        style={[
           styles.button,
-          (listening || pressed) && styles.buttonActive,
+          { backgroundColor: listening ? colors.accentPressed : colors.accent },
           busy && styles.buttonBusy,
+          pulseStyle,
         ]}
       >
         {busy ? (
-          <ActivityIndicator color={colors.textInverse} />
+          <ActivityIndicator color="#FFFFFF" />
         ) : (
           <Text style={styles.buttonLabel}>
-            {listening ? 'LISTENING — RELEASE WHEN DONE' : '🎤  HOLD AND SAY THE JOB'}
+            {listening ? 'Listening — release when done' : '🎤   Hold and say the job'}
           </Text>
         )}
-      </Pressable>
+      </AnimatedPressable>
 
-      {partial !== '' ? <Text style={styles.partial}>{partial}</Text> : null}
+      {partial !== '' ? (
+        <Text style={[styles.partial, { color: colors.textMuted }]}>{partial}</Text>
+      ) : null}
 
       {state === 'denied' ? (
-        <Text style={styles.notice}>
+        <Text style={[styles.notice, { color: colors.textMuted }]}>
           Voice needs microphone and speech permission. You can turn those on in Settings, or
           just type the job in.
         </Text>
       ) : null}
 
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      {notice ? (
+        <Text style={[styles.notice, { color: colors.textMuted }]}>{notice}</Text>
+      ) : null}
 
       {transcript ? (
-        <View style={styles.transcriptBlock}>
-          <Text style={styles.transcriptLabel}>Heard</Text>
-          <Text style={styles.transcript}>{transcript}</Text>
+        <View style={[styles.transcriptBlock, { backgroundColor: colors.voiceTint }]}>
+          <Text style={[styles.transcriptLabel, { color: colors.accentText }]}>Heard</Text>
+          <Text style={[styles.transcript, { color: colors.text }]}>{transcript}</Text>
         </View>
       ) : null}
     </View>
@@ -121,37 +166,32 @@ function vocabularyVehicles(): string[] {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.sm },
+  container: { gap: spacing.md },
   button: {
-    minHeight: 64,
-    borderRadius: radius.md,
+    minHeight: PRIMARY_CTA_HEIGHT,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-    backgroundColor: colors.accent,
   },
-  buttonActive: { backgroundColor: colors.accentPressed },
   buttonBusy: { opacity: 0.8 },
   buttonLabel: {
+    fontFamily: fontFamily.display,
     fontSize: fontSize.bodyLarge,
-    fontWeight: fontWeight.bold,
-    color: colors.textInverse,
+    color: '#FFFFFF',
     textAlign: 'center',
+    letterSpacing: 0.3,
   },
-  partial: { fontSize: fontSize.body, color: colors.textMuted, fontStyle: 'italic' },
-  notice: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 22 },
-  transcriptBlock: {
-    padding: spacing.md,
-    backgroundColor: colors.voiceTint,
-    borderRadius: radius.sm,
-    gap: 2,
-  },
+  partial: { fontSize: fontSize.body, fontStyle: 'italic' },
+  notice: { fontSize: fontSize.body, lineHeight: 22 },
+  transcriptBlock: { padding: spacing.lg, borderRadius: radius.md, gap: 2 },
   transcriptLabel: {
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.semibold,
-    color: colors.accent,
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 1.2,
   },
-  transcript: { fontSize: fontSize.body, color: colors.text, lineHeight: 22 },
+  transcript: { fontSize: fontSize.body, lineHeight: 22 },
 })
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable)

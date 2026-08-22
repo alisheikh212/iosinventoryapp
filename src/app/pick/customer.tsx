@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { FlatList, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Text, View } from 'react-native'
 import { listCustomerSummaries, type CustomerSummary } from '@/db/repositories/customerRepo'
 import { updateJob } from '@/db/repositories/jobRepo'
 import { listVehiclesForCustomer } from '@/db/repositories/vehicleRepo'
 import { Row } from '@/ui/Row'
 import { TextField } from '@/ui/TextField'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, fontWeight, spacing } from '@/ui/tokens'
 
 /**
  * Pick a saved customer for a job. Selecting one also attaches their vehicle
@@ -14,6 +15,7 @@ import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
  * job into a sixty-second job.
  */
 export default function PickCustomerScreen() {
+  const styles = useStyles()
   const { jobId } = useLocalSearchParams<{ jobId: string }>()
   const router = useRouter()
   const [query, setQuery] = useState('')
@@ -79,11 +81,11 @@ export default function PickCustomerScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   searchBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
   list: { padding: spacing.lg, gap: spacing.sm },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   emptyTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.bold, color: colors.text },
   emptyBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
-})
+}))

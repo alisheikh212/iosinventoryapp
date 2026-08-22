@@ -19,13 +19,18 @@ import { fontFamily, fontSize, spacing } from '@/ui/tokens'
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider>
-        <SafeAreaProvider>
-          <ErrorBoundary>
+      {/*
+        The boundary is outermost so that a failure in the theme provider or the
+        safe-area provider still lands on a readable screen rather than a white
+        one. It reads the palette from Appearance for the same reason.
+      */}
+      <ErrorBoundary>
+        <ThemeProvider>
+          <SafeAreaProvider>
             <AppShell />
-          </ErrorBoundary>
-        </SafeAreaProvider>
-      </ThemeProvider>
+          </SafeAreaProvider>
+        </ThemeProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   )
 }

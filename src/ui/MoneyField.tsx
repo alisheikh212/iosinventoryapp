@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native'
+import { StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native'
 import {
   formatMoneyForInput,
   parseHoursToCenti,
   parseMoneyToMinor,
   type DecimalSeparator,
 } from '@/domain/money'
-import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from './theme'
+import { useTheme } from './ThemeProvider'
+import { fontFamily, fontSize, MIN_TOUCH_TARGET, radius, spacing, tabularNumbers } from './tokens'
 
 /**
  * Numeric entry that never lets a float reach the database.
@@ -23,7 +24,7 @@ type MoneyProps = {
   decimalSeparator?: DecimalSeparator
   onCommitMinor: (minor: number) => void
   placeholder?: string
-  style?: ViewStyle
+  style?: StyleProp<ViewStyle>
   prefix?: string
 }
 
@@ -37,6 +38,7 @@ export function MoneyField({
   style,
   prefix,
 }: MoneyProps) {
+  const { colors } = useTheme()
   const [text, setText] = useState(() => displayValue(valueMinor, currencyCode))
   const [focused, setFocused] = useState(false)
   const [adopted, setAdopted] = useState(valueMinor)
@@ -49,9 +51,16 @@ export function MoneyField({
 
   return (
     <View style={[styles.container, style]}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputRow, focused && styles.focused]}>
-        {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
+      <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
+      <View
+        style={[
+          styles.inputRow,
+          { backgroundColor: colors.surface, borderColor: focused ? colors.accent : colors.border },
+        ]}
+      >
+        {prefix ? (
+          <Text style={[styles.prefix, { color: colors.textMuted }]}>{prefix}</Text>
+        ) : null}
         <TextInput
           value={text}
           onChangeText={setText}
@@ -70,7 +79,7 @@ export function MoneyField({
           placeholderTextColor={colors.borderStrong}
           keyboardType="decimal-pad"
           accessibilityLabel={label}
-          style={styles.input}
+          style={[styles.input, { color: colors.text }]}
         />
       </View>
     </View>
@@ -81,10 +90,11 @@ type HoursProps = {
   label: string
   valueCenti: number
   onCommitCenti: (centi: number) => void
-  style?: ViewStyle
+  style?: StyleProp<ViewStyle>
 }
 
 export function HoursField({ label, valueCenti, onCommitCenti, style }: HoursProps) {
+  const { colors } = useTheme()
   const [text, setText] = useState(() => displayHours(valueCenti))
   const [focused, setFocused] = useState(false)
   const [adopted, setAdopted] = useState(valueCenti)
@@ -96,8 +106,13 @@ export function HoursField({ label, valueCenti, onCommitCenti, style }: HoursPro
 
   return (
     <View style={[styles.container, style]}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputRow, focused && styles.focused]}>
+      <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
+      <View
+        style={[
+          styles.inputRow,
+          { backgroundColor: colors.surface, borderColor: focused ? colors.accent : colors.border },
+        ]}
+      >
         <TextInput
           value={text}
           onChangeText={setText}
@@ -116,7 +131,7 @@ export function HoursField({ label, valueCenti, onCommitCenti, style }: HoursPro
           placeholderTextColor={colors.borderStrong}
           keyboardType="decimal-pad"
           accessibilityLabel={label}
-          style={styles.input}
+          style={[styles.input, { color: colors.text }]}
         />
       </View>
     </View>
@@ -132,37 +147,26 @@ function displayHours(centi: number): string {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: spacing.xs,
-    flex: 1,
-  },
+  container: { gap: spacing.sm, flex: 1 },
   label: {
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.semibold,
-    color: colors.textMuted,
+    letterSpacing: 0.2,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: MIN_TOUCH_TARGET,
     borderWidth: 1.5,
-    borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
-    backgroundColor: colors.background,
   },
-  focused: {
-    borderColor: colors.primary,
-  },
-  prefix: {
-    fontSize: fontSize.bodyLarge,
-    color: colors.textMuted,
-    marginRight: spacing.xs,
-  },
+  prefix: { fontSize: fontSize.bodyLarge, marginRight: spacing.xs },
   input: {
     flex: 1,
     paddingVertical: spacing.md,
+    fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.bodyLarge,
-    color: colors.text,
+    ...tabularNumbers,
   },
 })

@@ -1,15 +1,17 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { FlatList, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Text, View } from 'react-native'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import { listJobsForVehicle, updateJob } from '@/db/repositories/jobRepo'
 import { describeVehicle, listVehiclesForCustomer } from '@/db/repositories/vehicleRepo'
 import { regionFor } from '@/region/regions'
 import { Button } from '@/ui/Button'
 import { Row } from '@/ui/Row'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, fontWeight, spacing } from '@/ui/tokens'
 
 /** Pick which of a customer's vehicles this job is for. */
 export default function PickVehicleScreen() {
+  const styles = useStyles()
   const { jobId, customerId } = useLocalSearchParams<{ jobId: string; customerId: string }>()
   const router = useRouter()
 
@@ -69,11 +71,11 @@ export default function PickVehicleScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.sm },
   footerButton: { marginTop: spacing.md },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   emptyTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.bold, color: colors.text },
   emptyBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
-})
+}))

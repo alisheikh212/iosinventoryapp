@@ -22,6 +22,8 @@ formality — keep them accurate when decisions change.
 ## Stack
 
 Expo SDK 57 · React Native 0.86 · React 19 · TypeScript · expo-router ·
+Reanimated 4 (motion) · Manrope via `@expo-google-fonts` (headings and every
+number; the system font carries body text) ·
 expo-sqlite + Drizzle · expo-print (HTML → PDF) · react-native-webview
 (template preview) · expo-image-picker + expo-image-manipulator (logo) ·
 iOS 17 deployment target.
@@ -75,7 +77,19 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
    editing either implementation, keep `__tests__/voice/contract.test.ts`
    passing for both: it is what makes the switch safe.
 8. **Entitlement checks fail open.** Never lock a paying user out of billing.
-9. Minimum 17pt text, minimum 56pt touch targets. Enforced in `src/ui/theme.ts`.
+9. **Minimum 17pt text, minimum 56pt touch targets, 7:1 text contrast.**
+   Tokens live in `src/ui/tokens.ts`; colour comes from `useTheme()` so the app
+   follows the phone's light/dark setting. The look is "soft modern" — cards on
+   a tinted canvas, large radii, diffuse shadows — but the *contrast* is not:
+   that reference style sets body text around 4:1, which vanishes outdoors.
+   Softness comes from shape and light, never from washing out the ink.
+
+   A stylesheet that needs colour uses `makeStyles((colors) => ({ … }))` from
+   `src/ui/makeStyles.ts` rather than `StyleSheet.create`, so it rebuilds when
+   the theme changes.
+
+   Motion lives in `src/ui/motion.tsx`, runs on Reanimated's UI thread, and all
+   of it yields to Reduce Motion. Nothing on the typing path animates.
 
 ## Environment note
 

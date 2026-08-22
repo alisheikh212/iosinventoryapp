@@ -1,10 +1,11 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { FlatList, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Text, View } from 'react-native'
 import { listCustomerSummaries, type CustomerSummary } from '@/db/repositories/customerRepo'
 import { Row } from '@/ui/Row'
 import { TextField } from '@/ui/TextField'
-import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, fontWeight, spacing } from '@/ui/tokens'
 
 /**
  * Customer list with search. Search matches the plate and the make/model as
@@ -12,6 +13,7 @@ import { colors, fontSize, fontWeight, spacing } from '@/ui/theme'
  * actually remembers a job.
  */
 export default function CustomersScreen() {
+  const styles = useStyles()
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
@@ -78,7 +80,7 @@ function vehicleSummary({ leadVehicle, vehicleCount }: CustomerSummary): string 
   return vehicleCount === 1 ? leadVehicle : `${leadVehicle} +${vehicleCount - 1} more`
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   searchBar: {
     paddingHorizontal: spacing.lg,
@@ -89,4 +91,4 @@ const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   emptyTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.bold, color: colors.text },
   emptyBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
-})
+}))

@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import { getCustomer } from '@/db/repositories/customerRepo'
 import { listJobsForCustomer, type JobListRow } from '@/db/repositories/jobRepo'
@@ -9,10 +9,12 @@ import type { Customer, Vehicle } from '@/db/schema'
 import { JobHistoryList } from '@/features/jobs/JobHistoryList'
 import { Row } from '@/ui/Row'
 import { Section } from '@/ui/Section'
-import { colors, fontSize, spacing } from '@/ui/theme'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, spacing } from '@/ui/tokens'
 
 /** A customer, their vehicles, and everything done for them. */
 export default function CustomerScreen() {
+  const styles = useStyles()
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const navigation = useNavigation()
@@ -81,9 +83,9 @@ export default function CustomerScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingBottom: spacing.xxxl },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
-})
+}))

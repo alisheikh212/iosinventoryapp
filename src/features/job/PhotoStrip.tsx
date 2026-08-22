@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons'
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Image, Pressable, Text, View } from 'react-native'
 import type { Photo } from '@/db/schema'
 import type { PhotoKind } from '@/db/repositories/photoRepo'
 import { Button } from '@/ui/Button'
-import { colors, fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from '@/ui/theme'
+import { useTheme } from '@/ui/ThemeProvider'
+import { makeStyles } from '@/ui/makeStyles'
+import { fontSize, fontWeight, MIN_TOUCH_TARGET, radius, spacing } from '@/ui/tokens'
 
 /**
  * Before-and-after photos on the job.
@@ -43,6 +45,7 @@ export function PhotoStrip({
   onMove,
   onRemove,
 }: Props) {
+  const styles = useStyles()
   return (
     <View style={styles.container}>
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -104,6 +107,8 @@ function IconButton({
   onPress: () => void
   disabled?: boolean
 }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   return (
     <Pressable
       onPress={onPress}
@@ -122,7 +127,7 @@ function IconButton({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: { gap: spacing.md },
   error: { fontSize: fontSize.body, color: colors.danger, lineHeight: 22 },
 
@@ -168,4 +173,4 @@ const styles = StyleSheet.create({
 
   actions: { gap: spacing.sm },
   hint: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 22 },
-})
+}))
