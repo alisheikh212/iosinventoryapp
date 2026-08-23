@@ -118,5 +118,5 @@ export function photoSection(vm: InvoiceViewModel, heading = 'Photos'): string {
 
 /** Free tier only — the single organic distribution channel (docs/PRD.md §2). */
 export function footer(vm: InvoiceViewModel): string {
-  return vm.showMadeWithFooter ? `<p class="footer">Made with Invoicing App</p>` : ''
+  return vm.showMadeWithFooter ? `<p class="footer">Made with GetBill</p>` : ''
 }

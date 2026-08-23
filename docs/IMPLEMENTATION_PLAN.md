@@ -272,6 +272,20 @@ full error-scenario pass · App Store assets · privacy policy and support page.
       finger, voice in a noisy environment
 - [ ] Tested on iOS 17 (requires downloading the older simulator runtime)
 
+### App Store readiness (against the BrandQure briefing, Aug 2026)
+
+| Item | State |
+|---|---|
+| Guideline 2.5.2 — no live code execution | **Compliant.** Ships a compiled static binary. The voice path returns extracted *fields*, never code, and is off by default |
+| Privacy Policy URL | **Written**, needs hosting — a 404 here is a rejection |
+| Privacy Manifest | **Fixed.** Expo generated UserDefaults/FileTimestamp/BootTime but not DiskSpace, which `generate.ts` and `photos.ts` both call. Now declared with reason E174.1 |
+| Support address | info@brandqure.com, shown in Settings and the policy |
+| Age rating questionnaire | Not yet answered. The 2026 version has granular AI/chatbot questions — the honest answer is on-device speech-to-text with no chat and no generated content |
+| Declared Age Range API | **Not integrated.** New US state laws expect it even for apps not aimed at minors. Needs a decision before submission |
+| App icon | **Still the Expo placeholder.** A 1024×1024 icon is required |
+| Core Technology Commission (EU) | Not applicable — standard distribution, no alternative marketplace |
+| Organization enrolment | Not started. Needs a D-U-N-S number, the longest lead time in the process |
+
 ### PRD §10 scenarios
 
 | Scenario | State |

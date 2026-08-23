@@ -167,10 +167,16 @@ Next up is M6 — monetization — which is blocked on the Apple Developer Progr
 See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what is done
 and what is next.
 
-## Open item
+## Open items
 
-**The app has no name.** `app.json` carries the placeholder "Invoicing App"
-and the bundle identifier `com.designqure.invoicingapp`. The name appears on
-the App Store listing and in the free-tier invoice footer, so it needs
-deciding before the paywall milestone (M6). Changing the bundle identifier
-after the first App Store submission is not possible.
+**The app is called GetBill** (chosen 2026-08-23, still provisional). It appears
+on the App Store listing and in the free-tier invoice footer.
+
+**The bundle identifier is still `com.designqure.invoicingapp`** and does not
+match. It is safe to change *now* — nothing has been submitted — and impossible
+to change after the first submission. If the listing is to sit under BrandQure,
+`com.brandqure.getbill` should be set before the first upload. Changing it
+installs a fresh app on any device holding test data.
+
+**Support email:** info@brandqure.com. It appears in Settings and in
+docs/PRIVACY.md, and Apple requires a working support URL or address.

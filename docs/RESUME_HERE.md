@@ -1,6 +1,6 @@
 # Resume here
 
-**Paused:** 16 August 2026 · **Written for:** picking this back up cold, after
+**Updated:** 23 August 2026 · **Written for:** picking this back up cold, after
 a week away, without re-reading the whole codebase.
 
 If you are Claude reading this at the start of a session: this is the state of
@@ -40,19 +40,17 @@ it. What is missing is mostly the commercial layer and the polish.
 
 | Milestone | What it is | State |
 |---|---|---|
-| **M0** Foundation | Project setup, money maths, design tokens | Done, bar an error boundary |
+| **M0** Foundation | Project setup, money maths, design tokens | Done |
 | **M1** Vertical slice | Customer → vehicle → job → invoice → share | **Done and driven end to end** |
-| **M2** Invoice quality | Five templates, carousel, logo | Code complete, **needs a device build** |
+| **M2** Invoice quality | Five templates, carousel, logo | Done, device-verified |
+| **M3** Proof of work | Before/after photos, finger signature | Done, device-verified |
 | **M4** History and reuse | Search, repeat jobs, settings | Done |
 | **M5** Voice | Hold-to-talk, on-device speech, extraction | Done, **never tested with a real voice** |
-| **M3** Proof of work | Photos, signature | Not started |
-| **M6** Monetization | Paywall, subscriptions, free-tier limit | Not started |
-| **M7** Hardening | Analytics, error handling, App Store prep | Not started |
+| **M6** Monetization | Paywall, subscriptions, free-tier limit | **Not started** — blocked on Apple |
+| **M7** Hardening | Error boundary, analytics, data deletion | Done, bar physical-device checks |
+| — | Full UI redesign, light + dark, motion | Done, simulator-verified |
 
-M3 was deliberately skipped over to get the invoice looking right first, since
-that is the thing a paying customer actually sees.
-
-**Health check:** 222 tests passing across 9 suites. Typecheck and lint clean.
+**Health check:** 260 tests passing across 12 suites. Typecheck and lint clean.
 
 ---
 
@@ -79,13 +77,14 @@ or looks like they knocked something up in Word.
   invoice in each, not a stock thumbnail.
 - **Built logo upload** — pick from the photo library, downscaled and embedded.
 
-### One thing that went wrong, and is fixed
+### The lesson that keeps paying off
 
-The Mac's startup disk got down to 4.6GB, and `npm install` quietly wrote **104
-corrupted files** into `node_modules`. Nothing in the source code or git
-history was affected — that was checked file by file. A clean reinstall fixed
-it. See the note in [CLAUDE.md](../CLAUDE.md) if the toolchain ever starts
-throwing `SyntaxError: Invalid or unexpected token`.
+Every serious defect in this project was found by *running* the thing, not by
+reading it: the invoice PDF was US Letter with no margins while the same HTML
+looked perfect in a browser; photos silently never reached the invoice because
+an async call was used without awaiting; a search field was invisible because
+two colour tokens had the same value. Tests and typechecking caught none of
+them. Look at the artefact.
 
 ---
 
@@ -93,19 +92,19 @@ throwing `SyntaxError: Invalid or unexpected token`.
 
 These are blocking, and none of them can be solved by writing more code.
 
-1. **Free up disk space on the Mac.** Down to 4.6GB. This already caused the
-   corruption above, and it blocks both the next device build and the iOS 17
-   simulator runtime. The npm cache alone is 3GB — `npm cache clean --force`
-   is a safe start.
-2. **Name the app.** It is currently the placeholder "Invoicing App" with
-   bundle id `com.designqure.invoicingapp`. The name goes on the App Store
-   listing and on the bottom of every free invoice. **The bundle id can never
-   be changed after the first submission**, so this needs deciding before the
-   paywall milestone.
-3. **Apple Developer Program** ($99/year) — needed for real-device testing,
-   subscriptions and TestFlight. Deferred by choice; it becomes blocking at M6.
-4. **Record a few voice notes** in your own accent. The voice feature has never
-   heard a real human — only typed test strings.
+1. **Settle the bundle identifier.** The app is now called **GetBill**, but the
+   bundle id is still `com.designqure.invoicingapp`. It can be changed freely
+   today and **never after the first submission** — so if the listing should sit
+   under BrandQure, set `com.brandqure.getbill` before the first upload.
+2. **Apple Developer Program** ($99/year). Enrol as an **Organization** so the
+   listing carries BrandQure rather than a personal name — that needs a D-U-N-S
+   number, which is the longest lead time in the whole process (1–5 days for the
+   number, then 1–2 weeks for Apple's verification). Start it before you need it.
+3. **Host the privacy policy** (docs/PRIVACY.md) at a public URL. Apple requires
+   a working link and a 404 is a rejection.
+4. **Put it on your own iPhone.** WhatsApp share, the camera, signing with a
+   real finger, voice in your accent, and whether the animation feels right on
+   real hardware — none of it can be settled on a simulator.
 
 ---
 
@@ -117,19 +116,14 @@ npm run check        # typecheck + lint + tests — expect 222 passing
 npm run ios          # launch in the simulator
 ```
 
-**The very first job next session** is a full native rebuild. Three native
-modules were added at the end of the last session (webview, image picker, image
-manipulator) and *nothing that uses them has ever run*:
+`npm run check` should report 260 tests passing. If it does not, say so before
+anything is built on top.
+
+**After any change to `app.json`**, a plain `run:ios` will not pick it up:
 
 ```bash
 npx expo prebuild --platform ios --clean && npx expo run:ios
 ```
-
-Then check two things by hand: the template carousel on the invoice screen
-swipes through five designs, and Settings → Logo actually picks an image.
-
-> Do this **after** freeing disk space. The build needs several GB, and running
-> the disk to zero is what caused the corruption last time.
 
 ---
 
@@ -144,6 +138,7 @@ tick boxes reflecting real state).
 /Volumes/Dev/invoicing-app
 ├── CLAUDE.md                    Rules, commands, environment gotchas
 ├── docs/
+│   ├── PRIVACY.md               Privacy policy — needs hosting at a URL
 │   ├── PRD.md                   What we're building and why
 │   ├── ARCHITECTURE.md          How it's put together
 │   ├── DATA_MODEL.md            The database
@@ -167,7 +162,12 @@ tick boxes reflecting real state).
 │   │   └── logo.ts              Logo pick, downscale, embed
 │   ├── voice/                   Speech → job fields
 │   ├── region/                  Currency, tax label, miles vs km, tyre vs tire
-│   └── ui/theme.ts              Colours, spacing, minimum sizes
+│   ├── media/photos.ts          Photo capture, downscale, embed
+│   ├── analytics/ · log.ts      Event taxonomy and logging — no PII, by type
+│   └── ui/
+│       ├── tokens.ts            Colour (light + dark), type, radius, motion
+│       ├── ThemeProvider.tsx    useTheme() — follows the phone's setting
+│       └── motion.tsx           Springs, entrances, count-up
 │
 ├── server/                      Cloudflare Worker — voice only, currently dormant
 └── __tests__/                   Mirrors src/

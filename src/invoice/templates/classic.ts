@@ -1,4 +1,5 @@
 import { BASE_PRINT_CSS, escapeHtml, escapedLines, safeDataUri } from '../html'
+import { footer } from './shared'
 import type { InvoiceViewModel } from '../viewModel'
 
 /**
@@ -254,7 +255,7 @@ ${BASE_PRINT_CSS}
     </div>
   </section>` : ''}
 
-  ${vm.showMadeWithFooter ? `<p class="footer">Made with Invoicing App</p>` : ''}
+  ${footer(vm)}
 
 </body>
 </html>`

@@ -281,6 +281,9 @@ export default function SettingsScreen() {
           Nothing you enter is shared until you tap Share on an invoice and choose where
           to send it.
         </Text>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
+          Questions about privacy, or anything else: info@brandqure.com
+        </Text>
         {deleteNote ? <Text style={[styles.body, { color: colors.textMuted }]}>{deleteNote}</Text> : null}
         <Button label="Delete all my data" variant="danger" onPress={confirmDeleteEverything} />
       </Section>
