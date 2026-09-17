@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Svg, { Line, Rect } from 'react-native-svg'
-import type { RevenueBucket } from '@/domain/earnings'
+import { spanLabel, type Granularity, type RevenueBucket } from '@/domain/earnings'
 import { formatMoney } from '@/domain/money'
 import { useTheme } from '@/ui/ThemeProvider'
 import { PressableScale } from '@/ui/motion'
@@ -36,12 +36,22 @@ const MIN_BAR_HEIGHT = 3
 type Props = {
   buckets: RevenueBucket[]
   currencyCode: string
+  granularity: Granularity
+  /** The period the rest of the screen is scoped to, or null for all of it. */
+  selected: number | null
+  onSelect: (index: number | null) => void
 }
 
-export function RevenueChart({ buckets, currencyCode }: Props) {
+export function RevenueChart({
+  buckets,
+  currencyCode,
+  granularity,
+  selected,
+  onSelect,
+}: Props) {
   const { colors } = useTheme()
   const [width, setWidth] = useState(0)
-  const [selected, setSelected] = useState<number | null>(null)
+  const periodNoun = granularity === 'week' ? 'week' : 'month'
 
   const peak = Math.max(...buckets.map((bucket) => bucket.invoicedMinor), 1)
   const active = selected !== null ? buckets[selected] : null
@@ -78,7 +88,7 @@ export function RevenueChart({ buckets, currencyCode }: Props) {
               {money(buckets.reduce((sum, bucket) => sum + bucket.invoicedMinor, 0))}
             </Text>
             <Text style={[styles.readoutSub, { color: colors.textMuted }]}>
-              Tap a bar for that month
+              {spanLabel(buckets)} · tap a bar for one {periodNoun}
             </Text>
           </>
         )}
@@ -154,7 +164,7 @@ export function RevenueChart({ buckets, currencyCode }: Props) {
               accessibilityLabel={`${bucket.label}: ${money(bucket.invoicedMinor)} billed, ${money(
                 bucket.paidMinor,
               )} paid`}
-              onPress={() => setSelected(selected === index ? null : index)}
+              onPress={() => onSelect(selected === index ? null : index)}
               scaleTo={0.94}
               style={styles.hit}
             >
@@ -174,7 +184,7 @@ export function RevenueChart({ buckets, currencyCode }: Props) {
               { color: selected === index ? colors.text : colors.textMuted },
             ]}
           >
-            {bucket.label}
+            {bucket.axisLabel}
           </Text>
         ))}
       </View>

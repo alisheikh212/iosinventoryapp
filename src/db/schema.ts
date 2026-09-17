@@ -49,6 +49,30 @@ export const business = sqliteTable('business', {
   taxEnabled: integer('tax_enabled', { mode: 'boolean' }).notNull().default(false),
   taxRateBps: integer('tax_rate_bps').notNull().default(0),
   taxLabel: text('tax_label').notNull().default('Tax'),
+  /**
+   * The trader's own tax registration number — VAT number in the UK and
+   * Ireland, ABN in Australia, GST number in New Zealand.
+   *
+   * Not cosmetic: a UK VAT invoice is not a valid VAT invoice without it, and
+   * a customer cannot reclaim against one that omits it. Free text rather than
+   * a validated format, because the format differs per region and refusing to
+   * save a number we merely failed to recognise would be worse than printing
+   * whatever the trader typed.
+   */
+  taxNumber: text('tax_number'),
+
+  /**
+   * How to pay, printed verbatim at the foot of the invoice.
+   *
+   * Deliberately three free-text fields rather than modelled sort codes and
+   * IBANs. The app serves several countries, the shapes differ everywhere, and
+   * a validator that rejects a legitimate foreign account is a worse failure
+   * than a typo the trader can see and fix. Nothing here is transmitted
+   * anywhere — it is printed on a PDF the trader sends themselves.
+   */
+  paymentBankDetails: text('payment_bank_details'),
+  paymentLink: text('payment_link'),
+  paymentTerms: text('payment_terms'),
 
   defaultLabourRateMinor: integer('default_labour_rate_minor').notNull().default(0),
 

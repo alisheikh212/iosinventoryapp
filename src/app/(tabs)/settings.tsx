@@ -271,6 +271,47 @@ export default function SettingsScreen() {
             keyboardType="decimal-pad"
           />
         ) : null}
+        {business.taxEnabled ? (
+          <>
+            <TextField
+              label={`Your ${business.taxLabel} number`}
+              value={business.taxNumber ?? ''}
+              onCommit={(value) => save({ taxNumber: value.trim() || null })}
+              autoCapitalize="characters"
+            />
+            <Text style={[styles.hint, { color: colors.textMuted }]}>
+              This has to appear on the invoice. Without it your customer cannot claim
+              the {business.taxLabel} back, and it is not a valid {business.taxLabel} invoice.
+            </Text>
+          </>
+        ) : null}
+      </Section>
+
+      <Section title="How you get paid">
+        <TextField
+          label="Bank details"
+          value={business.paymentBankDetails ?? ''}
+          onCommit={(value) => save({ paymentBankDetails: value.trim() || null })}
+          multiline
+        />
+        <TextField
+          label="Payment link"
+          value={business.paymentLink ?? ''}
+          onCommit={(value) => save({ paymentLink: value.trim() || null })}
+          autoCapitalize="none"
+          keyboardType="url"
+        />
+        <TextField
+          label="Payment terms"
+          value={business.paymentTerms ?? ''}
+          onCommit={(value) => save({ paymentTerms: value.trim() || null })}
+          multiline
+        />
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
+          Printed at the bottom of every invoice. Bank details go on their own lines —
+          account name, sort code, account number. A payment link can be PayPal, Monzo
+          or anything else you use.
+        </Text>
       </Section>
 
       <Section title="Photos">

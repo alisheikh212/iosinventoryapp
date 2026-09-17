@@ -22,8 +22,18 @@ export type InvoiceFact = {
 
 export type RevenueBucket = {
   start: Date
-  /** Short axis label: "Mar", or "12 Mar" for weeks. */
+  /** The full name of the period: "Mar", or "12 Mar" for a week. */
   label: string
+  /**
+   * The label as it appears under a bar.
+   *
+   * Eight weekly buckets leave about 40pt each, and "12 Mar" at the minimum
+   * 17pt body size does not fit — the axis rendered as "Au...", "Au...", "Se..."
+   * and told the user nothing at all. A week is therefore labelled by its day
+   * of the month alone, with the month it belongs to carried by `spanLabel`
+   * above the chart. Months are short enough to keep their own name.
+   */
+  axisLabel: string
   /** Everything invoiced in this period, paid or not. */
   invoicedMinor: number
   /** Only what has actually been marked paid. */
@@ -73,6 +83,33 @@ export function labelFor(date: Date, granularity: Granularity): string {
     : new Intl.DateTimeFormat(undefined, { month: 'short' }).format(date)
 }
 
+/** See `RevenueBucket.axisLabel` for why a week loses its month here. */
+export function axisLabelFor(date: Date, granularity: Granularity): string {
+  return granularity === 'week'
+    ? new Intl.DateTimeFormat(undefined, { day: 'numeric' }).format(date)
+    : labelFor(date, granularity)
+}
+
+/**
+ * The period a chart covers, e.g. "Jul - Sep" or "Apr - Sep 2026".
+ *
+ * This is what makes a day-only weekly axis readable: the months the bare
+ * numbers belong to have to be stated somewhere, and once per chart is enough.
+ */
+export function spanLabel(buckets: RevenueBucket[]): string {
+  if (buckets.length === 0) return ''
+
+  const first = buckets[0].start
+  const last = buckets[buckets.length - 1].start
+  const month = (d: Date) => new Intl.DateTimeFormat(undefined, { month: 'short' }).format(d)
+
+  const sameYear = first.getFullYear() === last.getFullYear()
+  const start = sameYear ? month(first) : `${month(first)} ${first.getFullYear()}`
+  const end = `${month(last)}${sameYear && last.getFullYear() === new Date().getFullYear() ? '' : ` ${last.getFullYear()}`}`
+
+  return start === end ? start : `${start} – ${end}`
+}
+
 /** Whole days between two instants, by local calendar day. */
 export function daysBetween(from: Date, to: Date): number {
   const DAY_MS = 24 * 60 * 60 * 1000
@@ -113,6 +150,7 @@ export function buildBuckets(
     return {
       start,
       label: labelFor(start, granularity),
+      axisLabel: axisLabelFor(start, granularity),
       invoicedMinor: 0,
       paidMinor: 0,
       invoiceCount: 0,

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, like, or, type SQL } from 'drizzle-orm'
 import { db } from '../client'
 import { newId, nowIso } from '../ids'
+import { vehicleLabel, type VehicleLabel } from './vehicleRepo'
 import {
   customer,
   invoice,
@@ -37,6 +38,8 @@ export type JobListRow = {
   job: Job
   customerName: string | null
   vehicleDescription: string | null
+  /** How a job is actually recognised in a list — the car, then its plate. */
+  vehicleLabel: VehicleLabel | null
   /** "Oil change · Front brake pads" — what a mechanic actually recognises a job by. */
   workSummary: string | null
   invoiceNumber: string | null
@@ -159,6 +162,7 @@ function selectJobRows(filter?: SQL, limit?: number): JobListRow[] {
       year: vehicle.year,
       make: vehicle.make,
       model: vehicle.model,
+      plate: vehicle.plate,
       invoiceNumber: invoice.number,
       invoiceTotalMinor: invoice.totalMinor,
       paidAt: invoice.paidAt,
@@ -241,6 +245,7 @@ type RawListRow = {
   year: number | null
   make: string | null
   model: string | null
+  plate: string | null
   invoiceNumber: string | null
   invoiceTotalMinor: number | null
   paidAt: string | null
@@ -252,6 +257,7 @@ function toListRow(row: RawListRow, workItems: string[]): JobListRow {
     job: row.job,
     customerName: row.customerName,
     vehicleDescription: description || null,
+    vehicleLabel: vehicleLabel({ make: row.make, model: row.model, plate: row.plate }),
     workSummary: workItems.length > 0 ? workItems.join(' · ') : null,
     invoiceNumber: row.invoiceNumber,
     invoiceTotalMinor: row.invoiceTotalMinor,

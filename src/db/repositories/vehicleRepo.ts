@@ -80,3 +80,35 @@ export function normalisePlate(plate: string | null | undefined): string | null 
 export function describeVehicle(v: Pick<Vehicle, 'year' | 'make' | 'model'>): string {
   return [v.year?.toString(), v.make, v.model].filter(Boolean).join(' ')
 }
+
+/**
+ * A vehicle for a list row: what it is, and its plate, kept apart.
+ *
+ * Returned as two fields rather than one joined string so the renderer can
+ * shrink the model and never the plate — see `VehicleLine`.
+ *
+ * The plate earns its place because a mechanic frequently cannot put a name to
+ * a customer but knows the car on sight — "the blue Transit" is how the job is
+ * remembered, not "Marek Nowak". The year is dropped, unlike
+ * `describeVehicle`, because a list row has no width to spare and the year is
+ * the least identifying part.
+ *
+ * Returns null rather than an empty string so a caller can drop the line
+ * entirely instead of rendering a blank one.
+ */
+export type VehicleLabel = { name: string | null; plate: string | null }
+
+export function vehicleLabel(
+  v: Pick<Vehicle, 'make' | 'model' | 'plate'> | null,
+): VehicleLabel | null {
+  if (!v) return null
+  const name = [v.make, v.model].filter(Boolean).join(' ') || null
+  const plate = v.plate?.trim() || null
+  return name || plate ? { name, plate } : null
+}
+
+/** The same thing flattened, for accessibility labels and search. */
+export function vehicleLabelText(label: VehicleLabel | null): string | null {
+  if (!label) return null
+  return [label.name, label.plate].filter(Boolean).join(' · ') || null
+}

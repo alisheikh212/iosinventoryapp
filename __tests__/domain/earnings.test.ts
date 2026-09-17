@@ -3,6 +3,7 @@ import {
   bucketStart,
   buildBuckets,
   daysBetween,
+  spanLabel,
   startOfWeek,
   stepBack,
   windowStart,
@@ -192,5 +193,37 @@ describe('daysBetween', () => {
 
   it('counts across a month boundary', () => {
     expect(daysBetween(new Date(2026, 1, 26), new Date(2026, 2, 3))).toBe(5)
+  })
+})
+
+describe('axis labels', () => {
+  it('drops the month from a weekly label so eight of them fit', () => {
+    // Eight weekly bars leave ~40pt each, and "12 Mar" at the minimum 17pt
+    // body size does not fit — the axis rendered "Au...", "Au...", "Se...".
+    const buckets = buildBuckets([], 'week', 8, new Date(2026, 2, 18))
+
+    expect(buckets.every((bucket) => /^\d+$/.test(bucket.axisLabel))).toBe(true)
+    expect(buckets[7].label).toMatch(/Mar/)
+  })
+
+  it('keeps the month name on a monthly axis, which is short enough', () => {
+    const buckets = buildBuckets([], 'month', 6, new Date(2026, 2, 18))
+    expect(buckets[5].axisLabel).toBe(buckets[5].label)
+  })
+
+  it('states the span, which is what makes a bare day number readable', () => {
+    const buckets = buildBuckets([], 'week', 8, new Date(2026, 2, 18))
+    // The bare numbers on the axis mean nothing without this.
+    expect(spanLabel(buckets)).toMatch(/–/)
+  })
+
+  it('does not print a range when the window is one period', () => {
+    const buckets = buildBuckets([], 'month', 1, new Date(2026, 2, 18))
+    expect(spanLabel(buckets)).not.toContain('–')
+  })
+
+  it('names the year on both ends when the window crosses one', () => {
+    const buckets = buildBuckets([], 'month', 6, new Date(2026, 1, 15))
+    expect(spanLabel(buckets)).toContain('2025')
   })
 })

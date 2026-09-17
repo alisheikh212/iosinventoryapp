@@ -112,6 +112,10 @@ ${BASE_PRINT_CSS}
   }
 
   .notes { margin-top: 7mm; }
+  .payment { margin-top: 6mm; }
+  .payment .pay-lines { line-height: 1.5; }
+  .payment .pay-link { margin: 1.5mm 0 0; word-break: break-all; }
+  .payment .pay-terms { margin: 1.5mm 0 0; }
   .signature-row { margin-top: 10mm; display: flex; gap: 10mm; align-items: flex-end; }
   .signature-box { flex: 1; max-width: 80mm; }
   .signature-ink { height: 20mm; border-bottom: 0.75pt solid #9CA3AF; }
@@ -141,6 +145,7 @@ ${BASE_PRINT_CSS}
         ${escapedLines(vm.business.addressLines)}
         ${vm.business.addressLines.length && vm.business.contactLines.length ? '<br>' : ''}
         ${escapedLines(vm.business.contactLines)}
+        ${vm.business.taxNumberLine ? `<br>${escapeHtml(vm.business.taxNumberLine)}` : ''}
       </div>
     </div>
     <div class="doc-meta">
@@ -226,6 +231,14 @@ ${BASE_PRINT_CSS}
   <section class="notes avoid-break">
     <p class="block-label">Notes</p>
     <div>${escapedLines(vm.notes.split('\n'))}</div>
+  </section>` : ''}
+
+  ${vm.payment ? `
+  <section class="payment avoid-break">
+    <p class="label">How to pay</p>
+    ${vm.payment.bankLines.length ? `<div class="pay-lines">${escapedLines(vm.payment.bankLines)}</div>` : ''}
+    ${vm.payment.link ? `<p class="pay-link">${escapeHtml(vm.payment.link)}</p>` : ''}
+    ${vm.payment.terms ? `<p class="pay-terms">${escapeHtml(vm.payment.terms)}</p>` : ''}
   </section>` : ''}
 
   ${vm.signature ? `

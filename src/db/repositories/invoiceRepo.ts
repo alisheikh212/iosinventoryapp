@@ -25,6 +25,10 @@ export type BusinessSnapshot = {
   address: string | null
   regionCode: string
   distanceUnit: 'mi' | 'km'
+  taxNumber: string | null
+  paymentBankDetails: string | null
+  paymentLink: string | null
+  paymentTerms: string | null
 }
 
 export function snapshotOf(current: Business): BusinessSnapshot {
@@ -36,11 +40,26 @@ export function snapshotOf(current: Business): BusinessSnapshot {
     address: current.address,
     regionCode: current.regionCode,
     distanceUnit: current.distanceUnit,
+    taxNumber: current.taxNumber,
+    paymentBankDetails: current.paymentBankDetails,
+    paymentLink: current.paymentLink,
+    paymentTerms: current.paymentTerms,
   }
 }
 
 export function parseSnapshot(json: string): BusinessSnapshot {
-  return JSON.parse(json) as BusinessSnapshot
+  // Invoices finalised before payment details existed have snapshots without
+  // those keys. A snapshot is frozen history and is never back-filled, so the
+  // missing keys are normalised to null here rather than reaching a template as
+  // `undefined` and rendering the word "undefined" on a customer's bill.
+  const raw = JSON.parse(json) as Partial<BusinessSnapshot>
+  return {
+    ...raw,
+    taxNumber: raw.taxNumber ?? null,
+    paymentBankDetails: raw.paymentBankDetails ?? null,
+    paymentLink: raw.paymentLink ?? null,
+    paymentTerms: raw.paymentTerms ?? null,
+  } as BusinessSnapshot
 }
 
 /**

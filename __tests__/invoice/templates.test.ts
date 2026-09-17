@@ -31,6 +31,10 @@ const business: InvoiceBusiness = {
   taxEnabled: false,
   taxRateBps: 0,
   taxLabel: 'VAT',
+  taxNumber: null,
+  bankDetails: null,
+  paymentLink: null,
+  paymentTerms: null,
   distanceUnit: 'mi',
   plateLabel: 'Registration',
 }
@@ -273,3 +277,50 @@ describe.each(TEMPLATES.map((t) => [t.id, t.name]))(
     })
   },
 )
+
+describe('payment details and tax registration', () => {
+  const paying: InvoiceBusiness = {
+    ...business,
+    taxEnabled: true,
+    taxRateBps: 2000,
+    taxNumber: 'GB 123 4567 89',
+    bankDetails: 'Smith Mobile Mechanics\nSort code 04-00-04\nAccount 12345678',
+    paymentLink: 'paypal.me/smithmobile',
+    paymentTerms: 'Payment due within 14 days.',
+  }
+
+  for (const template of TEMPLATES) {
+    describe(template.name, () => {
+      it('prints the account number in full', () => {
+        // The reason this is asserted per template rather than once: a payment
+        // block that a template forgets to render fails silently and invisibly,
+        // and the first sign of it is a customer who never paid.
+        const html = renderInvoiceHtml(
+          buildInvoiceViewModel(job, paying, 'en-GB'),
+          template.id,
+        )
+
+        expect(html).toContain('12345678')
+        expect(html).toContain('04-00-04')
+        expect(html).toContain('paypal.me/smithmobile')
+        expect(html).toContain('Payment due within 14 days.')
+      })
+
+      it("shows the trader's own VAT number, without which it is not a valid VAT invoice", () => {
+        const html = renderInvoiceHtml(
+          buildInvoiceViewModel(job, paying, 'en-GB'),
+          template.id,
+        )
+        expect(html).toContain('GB 123 4567 89')
+      })
+
+      it('omits the heading entirely when no payment details are set', () => {
+        const html = renderInvoiceHtml(
+          buildInvoiceViewModel(job, business, 'en-GB'),
+          template.id,
+        )
+        expect(html).not.toContain('How to pay')
+      })
+    })
+  }
+})

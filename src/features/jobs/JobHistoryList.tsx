@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { StyleSheet, Text, View } from 'react-native'
 import type { JobListRow } from '@/db/repositories/jobRepo'
+import type { VehicleLabel } from '@/db/repositories/vehicleRepo'
 import { formatMoney } from '@/domain/money'
 import { useTheme } from '@/ui/ThemeProvider'
 import { Entrance } from '@/ui/motion'
@@ -42,6 +43,7 @@ export function JobHistoryList({
           <JobCard
             title={titleFor(row, titleMode)}
             subtitle={subtitleFor(row, titleMode)}
+            vehicle={vehicleFor(row, titleMode)}
             amount={
               row.invoiceTotalMinor === null
                 ? '—'
@@ -78,6 +80,16 @@ function subtitleFor(row: JobListRow, mode: TitleMode): string {
   const date = formatDate(row.job.occurredAt)
   if (mode === 'work') return date
   return [date, row.workSummary].filter(Boolean).join(' — ')
+}
+
+/**
+ * The vehicle, shown on its own line beneath the rest.
+ *
+ * Omitted where the screen has already said it — a vehicle's own service
+ * history would otherwise repeat the same car on every row.
+ */
+function vehicleFor(row: JobListRow, mode: TitleMode): VehicleLabel | null {
+  return mode === 'vehicle' ? null : row.vehicleLabel
 }
 
 /**

@@ -21,6 +21,8 @@ import {
 } from '@/domain/earnings'
 import { formatMoney } from '@/domain/money'
 import { RevenueChart } from '@/features/earnings/RevenueChart'
+import { vehicleLabelText } from '@/db/repositories/vehicleRepo'
+import { VehicleLine } from '@/features/jobs/VehicleLine'
 import { Card } from '@/ui/Card'
 import { Segmented } from '@/ui/Segmented'
 import { useTheme } from '@/ui/ThemeProvider'
@@ -50,6 +52,8 @@ export default function EarningsScreen() {
   const { colors } = useTheme()
 
   const [granularity, setGranularity] = useState<Granularity>('month')
+  // Which bar the screen is scoped to. Null means the whole window.
+  const [focused, setFocused] = useState<number | null>(null)
   const [buckets, setBuckets] = useState<RevenueBucket[]>([])
   const [owed, setOwed] = useState<OutstandingInvoice[]>([])
   const [entries, setEntries] = useState<LedgerEntry[]>([])
@@ -60,21 +64,37 @@ export default function EarningsScreen() {
     useCallback(() => {
       const now = new Date()
       const periods = PERIODS[granularity]
-      const from = stepBack(bucketStart(now, granularity), granularity, periods - 1)
-      const to = bucketEnd(now, granularity)
+      const all = revenueByPeriod(granularity, periods, now)
 
-      setBuckets(revenueByPeriod(granularity, periods, now))
+      // Focusing a bar narrows the window to that one period, so the stats,
+      // the ledger and the chart's own readout always describe the same set of
+      // invoices. Two figures on one screen counting different things is the
+      // failure mode this screen exists to avoid.
+      const focusedStart = focused === null ? null : (all[focused]?.start ?? null)
+      const from =
+        focusedStart ?? stepBack(bucketStart(now, granularity), granularity, periods - 1)
+      const to =
+        focusedStart === null
+          ? bucketEnd(now, granularity)
+          : stepBack(focusedStart, granularity, -1)
+
+      setBuckets(all)
       setOwed(outstandingInvoices(now))
       setEntries(ledger(from, to))
       setTotals(totalsBetween(from, to))
 
       const business = getBusiness()
       if (business) setCurrency(business.currencyCode)
-    }, [granularity]),
+    }, [granularity, focused]),
   )
 
-  const owedMinor = owed.reduce((sum, invoice) => sum + invoice.totalMinor, 0)
-  const shownOwed = useCountUp(owedMinor)
+  const focusedBucket = focused === null ? null : (buckets[focused] ?? null)
+  // Both stat cards read from the same windowed totals. They used to disagree —
+  // "paid" narrowed to the selected month while "still owed" kept showing the
+  // all-time figure, so the two numbers sitting side by side were counting
+  // different sets of invoices. The all-time total still has a home: the
+  // Outstanding headline on the Jobs screen, and the list below.
+  const shownOwed = useCountUp(totals?.outstandingMinor ?? 0)
   const money = (minor: number) => formatMoney(minor, currency)
 
   const openInvoice = (jobId: string) =>
@@ -106,7 +126,13 @@ export default function EarningsScreen() {
                   onSelect={setGranularity}
                 />
 
-                <RevenueChart buckets={buckets} currencyCode={currency} />
+                <RevenueChart
+                  buckets={buckets}
+                  currencyCode={currency}
+                  granularity={granularity}
+                  selected={focused}
+                  onSelect={setFocused}
+                />
               </Card>
             </Entrance>
 
@@ -138,9 +164,14 @@ export default function EarningsScreen() {
                       <PressableScale
                         key={invoice.id}
                         accessibilityRole="button"
-                        accessibilityLabel={`${invoice.customerName ?? 'No customer'}, ${money(
-                          invoice.totalMinor,
-                        )}, ${invoice.daysOutstanding} days`}
+                        accessibilityLabel={[
+                          invoice.customerName ?? 'No customer',
+                          vehicleLabelText(invoice.vehicleLabel),
+                          money(invoice.totalMinor),
+                          ageLabel(invoice.daysOutstanding),
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
                         onPress={() => openInvoice(invoice.jobId)}
                         style={[styles.row, { backgroundColor: colors.surface }]}
                       >
@@ -148,6 +179,7 @@ export default function EarningsScreen() {
                           <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
                             {invoice.customerName ?? 'No customer'}
                           </Text>
+                          <VehicleLine {...(invoice.vehicleLabel ?? { name: null, plate: null })} />
                           <Text style={[styles.rowSub, { color: colors.textMuted }]}>
                             {invoice.number} · {ageLabel(invoice.daysOutstanding)}
                           </Text>
@@ -164,9 +196,21 @@ export default function EarningsScreen() {
 
             <Entrance index={3}>
               <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
-                  Sales ledger
-                </Text>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+                    {focusedBucket ? `Sales ledger · ${focusedBucket.label}` : 'Sales ledger'}
+                  </Text>
+                  {focusedBucket ? (
+                    <PressableScale
+                      accessibilityRole="button"
+                      accessibilityLabel="Show every period again"
+                      onPress={() => setFocused(null)}
+                      style={styles.clear}
+                    >
+                      <Text style={[styles.clearText, { color: colors.accentText }]}>Show all</Text>
+                    </PressableScale>
+                  ) : null}
+                </View>
                 <Card padded={false}>
                   {entries.length === 0 ? (
                     <Text style={[styles.ledgerEmpty, { color: colors.textMuted }]}>
@@ -191,6 +235,7 @@ export default function EarningsScreen() {
                           >
                             {entry.customerName ?? 'No customer'}
                           </Text>
+                          <VehicleLine {...(entry.vehicleLabel ?? { name: null, plate: null })} />
                           <Text style={[styles.ledgerMeta, { color: colors.textMuted }]}>
                             {entry.number} · {shortDate(entry.issuedAt)}
                           </Text>
@@ -267,6 +312,15 @@ const styles = StyleSheet.create({
 
   block: { gap: spacing.xl },
 
+
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  clear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  clearText: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.body },
 
   statRow: { flexDirection: 'row', gap: spacing.md },
   stat: { flex: 1, gap: spacing.xs },

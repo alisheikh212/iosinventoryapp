@@ -7,7 +7,8 @@ import {
   type Granularity,
   type RevenueBucket,
 } from '@/domain/earnings'
-import { customer, invoice, job } from '../schema'
+import { customer, invoice, job, vehicle } from '../schema'
+import { vehicleLabel, type VehicleLabel } from './vehicleRepo'
 
 /**
  * Reads for the Earnings screen.
@@ -33,6 +34,8 @@ export type OutstandingInvoice = {
   customerName: string | null
   issuedAt: string
   totalMinor: number
+  /** The vehicle, or null when none was attached. */
+  vehicleLabel: VehicleLabel | null
   /** Whole days since it was issued. */
   daysOutstanding: number
 }
@@ -44,6 +47,7 @@ export type LedgerEntry = {
   customerName: string | null
   issuedAt: string
   totalMinor: number
+  vehicleLabel: VehicleLabel | null
   paid: boolean
 }
 
@@ -108,16 +112,21 @@ export function outstandingInvoices(now = new Date()): OutstandingInvoice[] {
       issuedAt: invoice.issuedAt,
       totalMinor: invoice.totalMinor,
       customerName: customer.name,
+      make: vehicle.make,
+      model: vehicle.model,
+      plate: vehicle.plate,
     })
     .from(invoice)
     .leftJoin(job, eq(job.id, invoice.jobId))
     .leftJoin(customer, eq(customer.id, job.customerId))
+    .leftJoin(vehicle, eq(vehicle.id, job.vehicleId))
     .where(and(isNull(invoice.deletedAt), isNull(invoice.paidAt)))
     .orderBy(asc(invoice.issuedAt))
     .all()
 
-  return rows.map((row) => ({
+  return rows.map(({ make, model, plate, ...row }) => ({
     ...row,
+    vehicleLabel: vehicleLabel({ make, model, plate }),
     daysOutstanding: daysBetween(new Date(row.issuedAt), now),
   }))
 }
@@ -140,10 +149,14 @@ export function ledger(from: Date, to: Date): LedgerEntry[] {
       totalMinor: invoice.totalMinor,
       paidAt: invoice.paidAt,
       customerName: customer.name,
+      make: vehicle.make,
+      model: vehicle.model,
+      plate: vehicle.plate,
     })
     .from(invoice)
     .leftJoin(job, eq(job.id, invoice.jobId))
     .leftJoin(customer, eq(customer.id, job.customerId))
+    .leftJoin(vehicle, eq(vehicle.id, job.vehicleId))
     .where(
       and(
         isNull(invoice.deletedAt),
@@ -153,7 +166,11 @@ export function ledger(from: Date, to: Date): LedgerEntry[] {
     )
     .orderBy(desc(invoice.issuedAt))
     .all()
-    .map(({ paidAt, ...rest }) => ({ ...rest, paid: paidAt !== null }))
+    .map(({ paidAt, make, model, plate, ...rest }) => ({
+      ...rest,
+      vehicleLabel: vehicleLabel({ make, model, plate }),
+      paid: paidAt !== null,
+    }))
 }
 
 // ------------------------------------------------------------------ totals

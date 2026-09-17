@@ -78,6 +78,27 @@ export function notesBlock(vm: InvoiceViewModel): string {
   </section>`
 }
 
+/**
+ * How to pay.
+ *
+ * Placed by each template just above the signature, because it is the last
+ * thing the customer needs and the first thing they look for. `avoid-break`
+ * matters more here than anywhere else on the page: bank details split across
+ * a page boundary are how a payment goes to a half-read account number.
+ */
+export function paymentBlock(vm: InvoiceViewModel): string {
+  if (!vm.payment) return ''
+
+  const { bankLines, link, terms } = vm.payment
+  return `
+  <section class="payment avoid-break">
+    <p class="label">How to pay</p>
+    ${bankLines.length > 0 ? `<div class="pay-lines">${escapedLines(bankLines)}</div>` : ''}
+    ${link ? `<p class="pay-link">${escapeHtml(link)}</p>` : ''}
+    ${terms ? `<p class="pay-terms">${escapeHtml(terms)}</p>` : ''}
+  </section>`
+}
+
 export function signatureBlock(vm: InvoiceViewModel): string {
   if (!vm.signature) return ''
 

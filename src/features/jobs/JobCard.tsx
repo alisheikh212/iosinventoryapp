@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native'
+import { vehicleLabelText, type VehicleLabel } from '@/db/repositories/vehicleRepo'
 import { useTheme } from '@/ui/ThemeProvider'
+import { VehicleLine } from './VehicleLine'
 import { PressableScale } from '@/ui/motion'
 import { fontFamily, fontSize, radius, spacing, tabularNumbers } from '@/ui/tokens'
 
@@ -22,12 +24,17 @@ import { fontFamily, fontSize, radius, spacing, tabularNumbers } from '@/ui/toke
 export type JobCardProps = {
   title: string
   subtitle: string
+  /**
+   * The vehicle, on its own line. Null hides the line rather than reserving
+   * empty space, so a job with no vehicle attached keeps a compact row.
+   */
+  vehicle?: VehicleLabel | null
   amount: string
   state: 'draft' | 'paid' | 'unpaid'
   onPress: () => void
 }
 
-export function JobCard({ title, subtitle, amount, state, onPress }: JobCardProps) {
+export function JobCard({ title, subtitle, vehicle, amount, state, onPress }: JobCardProps) {
   const { colors, elevation } = useTheme()
 
   const pill = {
@@ -39,7 +46,9 @@ export function JobCard({ title, subtitle, amount, state, onPress }: JobCardProp
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${subtitle}. ${amount}. ${pill.label}.`}
+      accessibilityLabel={[title, vehicleLabelText(vehicle ?? null), subtitle, amount, pill.label]
+        .filter(Boolean)
+        .join('. ')}
       onPress={onPress}
       style={[styles.card, { backgroundColor: colors.surface }, elevation(1)]}
     >
@@ -51,6 +60,8 @@ export function JobCard({ title, subtitle, amount, state, onPress }: JobCardProp
           {amount}
         </Text>
       </View>
+
+      <VehicleLine {...(vehicle ?? { name: null, plate: null })} />
 
       <View style={styles.bottom}>
         <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>

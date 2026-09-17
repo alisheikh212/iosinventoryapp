@@ -3,6 +3,7 @@ import type { InvoiceViewModel } from '../viewModel'
 import {
   labourRow,
   notesBlock,
+  paymentBlock,
   partsRows,
   photoSection,
   signatureBlock,
@@ -105,6 +106,10 @@ ${BASE_PRINT_CSS}
   }
 
   .notes { margin-top: 4mm; }
+  .payment { margin-top: 6mm; }
+  .payment .pay-lines { line-height: 1.5; }
+  .payment .pay-link { margin: 1.5mm 0 0; word-break: break-all; }
+  .payment .pay-terms { margin: 1.5mm 0 0; }
   .signature-row { margin-top: 6mm; }
   .signature-box { max-width: 66mm; }
   .signature-ink { height: 15mm; border-bottom: 0.5pt solid #9CA3AF; }
@@ -132,6 +137,7 @@ ${BASE_PRINT_CSS}
       <div>
         <p class="business-name">${escapeHtml(vm.business.name)}</p>
         <div class="contact">${escapedLines(vm.business.contactLines)}</div>
+        ${vm.business.taxNumberLine ? `<div class="contact">${escapeHtml(vm.business.taxNumberLine)}</div>` : ''}
       </div>
     </div>
     <div class="doc">
@@ -174,6 +180,7 @@ ${BASE_PRINT_CSS}
   ${labourRow(vm)}
   ${totalsBlock(vm)}
   ${notesBlock(vm)}
+  ${paymentBlock(vm)}
   ${signatureBlock(vm)}
   ${photoSection(vm)}
   ${footer(vm)}

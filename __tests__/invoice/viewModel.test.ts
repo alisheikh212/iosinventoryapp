@@ -15,6 +15,10 @@ const business: InvoiceBusiness = {
   taxEnabled: false,
   taxRateBps: 0,
   taxLabel: 'VAT',
+  taxNumber: null,
+  bankDetails: null,
+  paymentLink: null,
+  paymentTerms: null,
   distanceUnit: 'mi',
   plateLabel: 'Registration',
 }

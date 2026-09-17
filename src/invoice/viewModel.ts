@@ -20,6 +20,11 @@ export type InvoiceBusiness = {
   taxEnabled: boolean
   taxRateBps: number
   taxLabel: string
+  /** The trader's own registration number, e.g. a UK VAT number. */
+  taxNumber: string | null
+  bankDetails: string | null
+  paymentLink: string | null
+  paymentTerms: string | null
   distanceUnit: 'mi' | 'km'
   plateLabel: string
 }
@@ -63,7 +68,18 @@ export type InvoiceViewModel = {
     logoDataUri: string | null
     contactLines: string[]
     addressLines: string[]
+    /** Rendered as "VAT 123 4567 89" — already labelled, ready to print. */
+    taxNumberLine: string | null
   }
+  /**
+   * How to pay. Null when the trader has filled none of it in, so a template
+   * can omit the whole block rather than print an empty heading.
+   */
+  payment: {
+    bankLines: string[]
+    link: string | null
+    terms: string | null
+  } | null
   customer: { name: string; contactLines: string[] } | null
   vehicle: { description: string; plateLabel: string; plate: string | null } | null
   mileage: string | null
@@ -111,7 +127,12 @@ export function buildInvoiceViewModel(
       logoDataUri: business.logoDataUri,
       contactLines: compact([business.phone, business.email]),
       addressLines: splitLines(business.address),
+      taxNumberLine: business.taxNumber?.trim()
+        ? `${business.taxLabel} ${business.taxNumber.trim()}`
+        : null,
     },
+
+    payment: buildPayment(business),
 
     customer: job.customer
       ? {
@@ -222,4 +243,20 @@ function splitLines(value: string | null): string[] {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '')
+}
+
+/**
+ * The pay-me block, or null when there is nothing to say.
+ *
+ * Returning null rather than an object of empty strings is what lets every
+ * template write one `if` instead of three, and is why an invoice from a trader
+ * who has not filled this in looks finished rather than half-filled.
+ */
+function buildPayment(business: InvoiceBusiness): InvoiceViewModel['payment'] {
+  const bankLines = splitLines(business.bankDetails)
+  const link = business.paymentLink?.trim() || null
+  const terms = business.paymentTerms?.trim() || null
+
+  if (bankLines.length === 0 && !link && !terms) return null
+  return { bankLines, link, terms }
 }

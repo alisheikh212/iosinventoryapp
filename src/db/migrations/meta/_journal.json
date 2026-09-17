@@ -15,6 +15,13 @@
       "when": 1786900095256,
       "tag": "0001_naive_jean_grey",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1789640104957,
+      "tag": "0002_vengeful_vertigo",
+      "breakpoints": true
     }
   ]
 }
