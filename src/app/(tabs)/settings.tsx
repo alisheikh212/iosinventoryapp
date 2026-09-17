@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Alert, Image, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import { getBusiness, updateBusiness } from '@/db/repositories/businessRepo'
 import { deleteAllData } from '@/db/repositories/dataRepo'
@@ -7,7 +7,8 @@ import type { Business } from '@/db/schema'
 import { formatMoney } from '@/domain/money'
 import { messageForUser } from '@/errors'
 import { pickLogo } from '@/invoice/logo'
-import { TEMPLATES, type TemplateId } from '@/invoice/templates'
+import { sampleInvoiceViewModel } from '@/features/invoice/sampleViewModel'
+import { TemplatePicker } from '@/features/invoice/TemplatePicker'
 import { regionFor } from '@/region/regions'
 import { Segmented } from '@/ui/Segmented'
 import { Button } from '@/ui/Button'
@@ -78,6 +79,41 @@ export default function SettingsScreen() {
     )
     reload()
   }
+
+  // Above the early return on purpose: a hook placed after a conditional return
+  // changes the hook order between renders and crashes.
+  //
+  // Five full invoice renders are not free, so this is rebuilt only when the
+  // details that actually appear on the page change — not on every keystroke
+  // elsewhere in Settings.
+  // Depending on the whole `business` object would defeat the purpose: `save()`
+  // replaces it on every write, so *selecting a template* would rebuild all five
+  // previews, remount their WebViews and throw away the carousel's scroll
+  // position. The fields listed are exactly those the rendered page can show.
+  const preview = useMemo(
+    () => (business ? sampleInvoiceViewModel(business) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      business?.name,
+      business?.logoUri,
+      business?.phone,
+      business?.email,
+      business?.address,
+      business?.currencyCode,
+      business?.taxEnabled,
+      business?.taxRateBps,
+      business?.taxLabel,
+      business?.taxNumber,
+      business?.paymentBankDetails,
+      business?.paymentLink,
+      business?.paymentTerms,
+      business?.defaultLabourRateMinor,
+      business?.invoicePrefix,
+      business?.nextInvoiceNumber,
+      business?.regionCode,
+      business?.distanceUnit,
+    ],
+  )
 
   if (!business) {
     // Data deletion has to be reachable here too. A user can add customers,
@@ -184,22 +220,14 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="Invoice design">
-        <View style={styles.templateRow}>
-          {TEMPLATES.map((template) => {
-            const selected = template.id === business.templateId
-            return (
-              <Button
-                key={template.id}
-                label={template.name}
-                variant={selected ? 'primary' : 'secondary'}
-                onPress={() => save({ templateId: template.id satisfies TemplateId })}
-              />
-            )
-          })}
-        </View>
+        <TemplatePicker
+          viewModel={preview!}
+          selectedId={business.templateId}
+          onSelect={(templateId) => save({ templateId })}
+        />
         <Text style={[styles.hint, { color: colors.textMuted }]}>
-          You can see each design on your own invoice before you send it — this just sets
-          which one new invoices start with.
+          Swipe to compare, tap to keep one. These use your own business details with a
+          sample job — you still see the real invoice before you send it.
         </Text>
       </Section>
 

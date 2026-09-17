@@ -235,7 +235,7 @@ ${BASE_PRINT_CSS}
 
   ${vm.payment ? `
   <section class="payment avoid-break">
-    <p class="label">How to pay</p>
+    <p class="block-label">How to pay</p>
     ${vm.payment.bankLines.length ? `<div class="pay-lines">${escapedLines(vm.payment.bankLines)}</div>` : ''}
     ${vm.payment.link ? `<p class="pay-link">${escapeHtml(vm.payment.link)}</p>` : ''}
     ${vm.payment.terms ? `<p class="pay-terms">${escapeHtml(vm.payment.terms)}</p>` : ''}

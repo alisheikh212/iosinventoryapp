@@ -324,3 +324,23 @@ describe('payment details and tax registration', () => {
     })
   }
 })
+
+describe('the payment heading is styled like every other section heading', () => {
+  // classic names its section headings `block-label` while the shared blocks
+  // use `label`. Getting it wrong does not fail anything — it just renders the
+  // heading as ordinary body text, which is how it shipped the first time.
+  const paying: InvoiceBusiness = { ...business, bankDetails: 'Account 12345678' }
+
+  for (const template of TEMPLATES) {
+    it(`${template.name} gives it a heading class the stylesheet defines`, () => {
+      const html = renderInvoiceHtml(
+        buildInvoiceViewModel(job, paying, 'en-GB'),
+        template.id,
+      )
+
+      const heading = html.match(/<p class="([a-z-]+)">How to pay<\/p>/)
+      expect(heading).not.toBeNull()
+      expect(html).toContain(`.${heading![1]} {`)
+    })
+  }
+})
