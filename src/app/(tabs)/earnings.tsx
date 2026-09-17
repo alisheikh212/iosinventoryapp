@@ -1,0 +1,337 @@
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useState } from 'react'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { getBusiness } from '@/db/repositories/businessRepo'
+import {
+  ledger,
+  outstandingInvoices,
+  revenueByPeriod,
+  totalsBetween,
+  type EarningsTotals,
+  type LedgerEntry,
+  type OutstandingInvoice,
+} from '@/db/repositories/earningsRepo'
+import {
+  bucketEnd,
+  bucketStart,
+  stepBack,
+  type Granularity,
+  type RevenueBucket,
+} from '@/domain/earnings'
+import { formatMoney } from '@/domain/money'
+import { RevenueChart } from '@/features/earnings/RevenueChart'
+import { Card } from '@/ui/Card'
+import { Segmented } from '@/ui/Segmented'
+import { useTheme } from '@/ui/ThemeProvider'
+import { Entrance, PressableScale, useCountUp } from '@/ui/motion'
+import { fontFamily, fontSize, radius, spacing, tabularNumbers } from '@/ui/tokens'
+
+/**
+ * Earnings.
+ *
+ * Three questions, in the order a self-employed tradesperson asks them: am I
+ * busier than I was, who still owes me, and what exactly did I bill. Anything
+ * that does not answer one of those is not on this screen — there is no
+ * "best customers" panel, because it needs months of data before it says
+ * anything true, and a panel that lies for the first quarter is worse than one
+ * that does not exist.
+ */
+
+const PERIODS: Record<Granularity, number> = { week: 8, month: 6 }
+
+const PERIOD_OPTIONS = [
+  { value: 'week', label: 'Weekly' },
+  { value: 'month', label: 'Monthly' },
+] as const satisfies readonly { value: Granularity; label: string }[]
+
+export default function EarningsScreen() {
+  const router = useRouter()
+  const { colors } = useTheme()
+
+  const [granularity, setGranularity] = useState<Granularity>('month')
+  const [buckets, setBuckets] = useState<RevenueBucket[]>([])
+  const [owed, setOwed] = useState<OutstandingInvoice[]>([])
+  const [entries, setEntries] = useState<LedgerEntry[]>([])
+  const [totals, setTotals] = useState<EarningsTotals | null>(null)
+  const [currency, setCurrency] = useState('GBP')
+
+  useFocusEffect(
+    useCallback(() => {
+      const now = new Date()
+      const periods = PERIODS[granularity]
+      const from = stepBack(bucketStart(now, granularity), granularity, periods - 1)
+      const to = bucketEnd(now, granularity)
+
+      setBuckets(revenueByPeriod(granularity, periods, now))
+      setOwed(outstandingInvoices(now))
+      setEntries(ledger(from, to))
+      setTotals(totalsBetween(from, to))
+
+      const business = getBusiness()
+      if (business) setCurrency(business.currencyCode)
+    }, [granularity]),
+  )
+
+  const owedMinor = owed.reduce((sum, invoice) => sum + invoice.totalMinor, 0)
+  const shownOwed = useCountUp(owedMinor)
+  const money = (minor: number) => formatMoney(minor, currency)
+
+  const openInvoice = (jobId: string) =>
+    router.push({ pathname: '/invoice/[jobId]', params: { jobId } })
+
+  const hasAnything = (totals?.invoiceCount ?? 0) > 0 || owed.length > 0
+
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Text style={[styles.screenTitle, { color: colors.text }]}>Earnings</Text>
+
+        {!hasAnything ? (
+          <Card style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>Nothing billed yet</Text>
+            <Text style={[styles.emptyBody, { color: colors.textMuted }]}>
+              Once you send your first invoice, this is where you will see what you have
+              billed, what has been paid, and who still owes you.
+            </Text>
+          </Card>
+        ) : (
+          <>
+            <Entrance>
+              <Card style={styles.block}>
+                <Segmented
+                  accessibilityLabel="Chart period"
+                  options={PERIOD_OPTIONS}
+                  selected={granularity}
+                  onSelect={setGranularity}
+                />
+
+                <RevenueChart buckets={buckets} currencyCode={currency} />
+              </Card>
+            </Entrance>
+
+            <Entrance index={1}>
+              <View style={styles.statRow}>
+                <Card style={styles.stat} level={1}>
+                  <Text style={[styles.statLabel, { color: colors.textMuted }]}>Paid</Text>
+                  <Text style={[styles.statValue, { color: colors.success }]} numberOfLines={1}>
+                    {money(totals?.paidMinor ?? 0)}
+                  </Text>
+                </Card>
+                <Card style={styles.stat} level={1}>
+                  <Text style={[styles.statLabel, { color: colors.textMuted }]}>Still owed</Text>
+                  <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
+                    {money(shownOwed)}
+                  </Text>
+                </Card>
+              </View>
+            </Entrance>
+
+            {owed.length > 0 ? (
+              <Entrance index={2}>
+                <View style={styles.section}>
+                  <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+                    Who owes you
+                  </Text>
+                  <View style={styles.list}>
+                    {owed.map((invoice) => (
+                      <PressableScale
+                        key={invoice.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${invoice.customerName ?? 'No customer'}, ${money(
+                          invoice.totalMinor,
+                        )}, ${invoice.daysOutstanding} days`}
+                        onPress={() => openInvoice(invoice.jobId)}
+                        style={[styles.row, { backgroundColor: colors.surface }]}
+                      >
+                        <View style={styles.rowMain}>
+                          <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
+                            {invoice.customerName ?? 'No customer'}
+                          </Text>
+                          <Text style={[styles.rowSub, { color: colors.textMuted }]}>
+                            {invoice.number} · {ageLabel(invoice.daysOutstanding)}
+                          </Text>
+                        </View>
+                        <Text style={[styles.rowValue, { color: colors.text }]}>
+                          {money(invoice.totalMinor)}
+                        </Text>
+                      </PressableScale>
+                    ))}
+                  </View>
+                </View>
+              </Entrance>
+            ) : null}
+
+            <Entrance index={3}>
+              <View style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+                  Sales ledger
+                </Text>
+                <Card padded={false}>
+                  {entries.length === 0 ? (
+                    <Text style={[styles.ledgerEmpty, { color: colors.textMuted }]}>
+                      No invoices in this period.
+                    </Text>
+                  ) : (
+                    entries.map((entry, index) => (
+                      <PressableScale
+                        key={entry.id}
+                        accessibilityRole="button"
+                        onPress={() => openInvoice(entry.jobId)}
+                        scaleTo={0.99}
+                        style={[
+                          styles.ledgerRow,
+                          index > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
+                        ]}
+                      >
+                        <View style={styles.ledgerMain}>
+                          <Text
+                            style={[styles.ledgerName, { color: colors.text }]}
+                            numberOfLines={1}
+                          >
+                            {entry.customerName ?? 'No customer'}
+                          </Text>
+                          <Text style={[styles.ledgerMeta, { color: colors.textMuted }]}>
+                            {entry.number} · {shortDate(entry.issuedAt)}
+                          </Text>
+                        </View>
+                        <View style={styles.ledgerEnd}>
+                          <Text style={[styles.ledgerValue, { color: colors.text }]}>
+                            {money(entry.totalMinor)}
+                          </Text>
+                          {/* The word carries the state, not the colour. */}
+                          <Text
+                            style={[
+                              styles.ledgerState,
+                              { color: entry.paid ? colors.success : colors.textMuted },
+                            ]}
+                          >
+                            {entry.paid ? 'Paid' : 'Unpaid'}
+                          </Text>
+                        </View>
+                      </PressableScale>
+                    ))
+                  )}
+                </Card>
+                {totals && totals.invoiceCount > 0 ? (
+                  <Text style={[styles.ledgerTotal, { color: colors.textMuted }]}>
+                    {totals.invoiceCount} invoice{totals.invoiceCount === 1 ? '' : 's'} ·{' '}
+                    {money(totals.invoicedMinor)} billed
+                  </Text>
+                ) : null}
+              </View>
+            </Entrance>
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
+/** Plain words rather than a raw number — "3 weeks" lands faster than "21 days". */
+function ageLabel(days: number): string {
+  // A forward-dated invoice is not nought days old. Saying "sent today" would
+  // hide a typo in the issue date at exactly the moment it is cheap to fix.
+  if (days < 0) return 'dated ahead'
+  if (days === 0) return 'sent today'
+  if (days === 1) return '1 day'
+  if (days < 14) return `${days} days`
+  if (days < 60) return `${Math.round(days / 7)} weeks`
+  return `${Math.round(days / 30)} months`
+}
+
+function shortDate(iso: string): string {
+  const date = new Date(iso)
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(date)
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.huge,
+    gap: spacing.section,
+  },
+
+  screenTitle: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.heading,
+    letterSpacing: -0.6,
+    paddingTop: spacing.lg,
+  },
+
+  block: { gap: spacing.xl },
+
+
+  statRow: { flexDirection: 'row', gap: spacing.md },
+  stat: { flex: 1, gap: spacing.xs },
+  statLabel: {
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.body,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  statValue: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.title,
+    letterSpacing: -0.5,
+    ...tabularNumbers,
+  },
+
+  section: { gap: spacing.md },
+  sectionTitle: {
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.body,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    paddingLeft: spacing.xs,
+  },
+
+  list: { gap: spacing.sm },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    minHeight: 64,
+  },
+  rowMain: { flex: 1, gap: 2 },
+  rowTitle: { fontFamily: fontFamily.displayBold, fontSize: fontSize.bodyLarge },
+  rowSub: { fontSize: fontSize.body },
+  rowValue: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.bodyLarge,
+    ...tabularNumbers,
+  },
+
+  ledgerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+    minHeight: 64,
+  },
+  ledgerMain: { flex: 1, gap: 2 },
+  ledgerName: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.body },
+  ledgerMeta: { fontSize: fontSize.body },
+  ledgerEnd: { alignItems: 'flex-end', gap: 2 },
+  ledgerValue: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: fontSize.body,
+    ...tabularNumbers,
+  },
+  ledgerState: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.body },
+  ledgerEmpty: { fontSize: fontSize.body, padding: spacing.xl },
+  ledgerTotal: { fontSize: fontSize.body, paddingLeft: spacing.xs, ...tabularNumbers },
+
+  empty: { gap: spacing.sm },
+  emptyTitle: { fontFamily: fontFamily.displayBold, fontSize: fontSize.title },
+  emptyBody: { fontSize: fontSize.body, lineHeight: 24 },
+})

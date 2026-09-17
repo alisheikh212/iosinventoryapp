@@ -9,11 +9,12 @@ import { messageForUser } from '@/errors'
 import { pickLogo } from '@/invoice/logo'
 import { TEMPLATES, type TemplateId } from '@/invoice/templates'
 import { regionFor } from '@/region/regions'
+import { Segmented } from '@/ui/Segmented'
 import { Button } from '@/ui/Button'
 import { MoneyField } from '@/ui/MoneyField'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
-import { useTheme } from '@/ui/ThemeProvider'
+import { useTheme, type ThemeMode } from '@/ui/ThemeProvider'
 import { fontFamily, fontSize, radius, spacing } from '@/ui/tokens'
 
 /**
@@ -21,8 +22,14 @@ import { fontFamily, fontSize, radius, spacing } from '@/ui/tokens'
  * with a name alone, and this screen exists so the details can be filled in
  * later rather than being demanded up front (docs/PRD.md §5).
  */
+const APPEARANCE_OPTIONS = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'automatic', label: 'Automatic' },
+] as const satisfies readonly { value: ThemeMode; label: string }[]
+
 export default function SettingsScreen() {
-  const { colors } = useTheme()
+  const { colors, mode, setMode } = useTheme()
   const [business, setBusiness] = useState<Business | null>(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -161,6 +168,19 @@ export default function SettingsScreen() {
             onPress={() => save({ logoUri: null })}
           />
         ) : null}
+      </Section>
+
+      <Section title="Appearance">
+        <Segmented
+          accessibilityLabel="Appearance"
+          options={APPEARANCE_OPTIONS}
+          selected={mode}
+          onSelect={setMode}
+        />
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
+          Automatic follows your phone. Dark is easier in a garage or early morning;
+          light is easier in direct sun.
+        </Text>
       </Section>
 
       <Section title="Invoice design">

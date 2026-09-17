@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   resume: { gap: spacing.md },
   resumeTitle: { fontFamily: fontFamily.displayBold, fontSize: fontSize.bodyLarge },
   resumeBody: { fontSize: fontSize.body, lineHeight: 22 },
-  dismiss: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  dismiss: { minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   dismissText: { fontSize: fontSize.body },
 
   empty: { gap: spacing.sm },

@@ -53,6 +53,15 @@ export type Palette = {
   /** Hairlines. Used sparingly; elevation does most of the separating. */
   border: string
   borderStrong: string
+  /**
+   * The unfilled part of a chart bar, and its legend swatch.
+   *
+   * Not `surfaceSunken`: that is tuned to sit *quietly* behind content, and at
+   * a 14pt legend swatch on a white card it disappeared entirely — the key to
+   * the chart was invisible while the bars it described were not. A chart track
+   * is data, so it gets a value that survives being small.
+   */
+  chartTrack: string
 
   text: string
   textMuted: string
@@ -90,6 +99,7 @@ export const lightPalette: Palette = {
   fill: '#F2F5FA',
   border: '#E3E8F0',
   borderStrong: '#C3CBD9',
+  chartTrack: '#A6B3C6',
 
   /** 17.4:1 on surface. */
   text: '#0F172A',
@@ -124,6 +134,7 @@ export const darkPalette: Palette = {
   fill: '#1F242D',
   border: '#2A303B',
   borderStrong: '#3D4553',
+  chartTrack: '#586373',
 
   /** 15.8:1 on surface. */
   text: '#F2F5F9',
@@ -141,7 +152,9 @@ export const darkPalette: Palette = {
   accentSoft: '#2A1A10',
   accentText: orange[400],
 
-  success: '#4ADE80',
+  // Stepped down from #4ADE80, which sat outside the readable lightness
+  // band against this surface when checked as a chart colour.
+  success: '#22C55E',
   successSoft: '#12261A',
   danger: '#F87171',
   dangerSoft: '#2A1517',

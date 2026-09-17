@@ -51,12 +51,19 @@ export function useReducedMotion(): boolean {
   return reduced
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
+
 /**
  * A pressable that compresses under a thumb.
  *
  * The scale is small on purpose. At 56pt and up, a 4% squeeze reads as the
  * surface giving way; anything more looks like the button is running away from
  * the finger.
+ *
+ * The style lands on the pressable itself rather than on an inner wrapper. It
+ * used to wrap an animated child, which meant layout styles never reached the
+ * element the parent was laying out: a `flex: 1` on two side-by-side options
+ * silently did nothing and they overlapped instead of splitting the row.
  */
 export function PressableScale({
   children,
@@ -78,7 +85,7 @@ export function PressableScale({
   }))
 
   return (
-    <Pressable
+    <AnimatedPressable
       disabled={disabled}
       onPressIn={() => {
         pressed.set(reduced ? 0 : withSpring(1, spring.gentle))
@@ -86,10 +93,11 @@ export function PressableScale({
       onPressOut={() => {
         pressed.set(withSpring(0, spring.gentle))
       }}
+      style={[style, animated]}
       {...rest}
     >
-      <Animated.View style={[style, animated]}>{children}</Animated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   )
 }
 

@@ -4,8 +4,9 @@ import { useTheme } from '@/ui/ThemeProvider'
 import { fontFamily, fontSize } from '@/ui/tokens'
 
 /**
- * Three tabs, not five. Vehicles live inside customers rather than becoming a
- * separate database interface (docs/PRD.md §7).
+ * Four tabs. Vehicles live inside customers rather than becoming a separate
+ * database interface (docs/PRD.md §7); Earnings was added once there was real
+ * invoice history worth looking at.
  *
  * The icons switch between outline and filled with the active state rather than
  * relying on tint alone, so the current tab is legible in bright sun and to
@@ -48,6 +49,20 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? 'construct' : 'construct-outline'}
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="earnings"
+        options={{
+          title: 'Earnings',
+          headerShown: false,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'stats-chart' : 'stats-chart-outline'}
               size={size}
               color={color}
             />
