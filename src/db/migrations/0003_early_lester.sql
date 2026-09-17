@@ -1,0 +1,1 @@
+ALTER TABLE `invoice` ADD `document_snapshot_json` text;

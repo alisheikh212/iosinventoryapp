@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk'
+import { ProviderError, type Provider } from './providers/types'
 import { sanitise, type ExtractResult } from '../../src/voice/sanitise'
 
 /**
@@ -70,39 +70,32 @@ Match names and vehicles against the supplied lists when the transcript plausibl
 
 A registration plate should be uppercase with the speaker's spacing preserved.`
 
-export async function extractJob(
-  client: Anthropic,
-  request: ExtractRequest,
-): Promise<ExtractResult> {
+export function buildUserMessage(request: ExtractRequest): string {
   const style = REGION_STYLE[request.regionCode] ?? REGION_STYLE.GB
 
-  const response = await client.messages.create({
-    model: 'claude-opus-5',
-    max_tokens: 2048,
+  return [
+    `Write the output in ${style}`,
+    '',
+    `Saved customers: ${formatHints(request.knownCustomers)}`,
+    `Saved vehicles: ${formatHints(request.knownVehicles)}`,
+    '',
+    'Transcript:',
+    request.transcript,
+  ].join('\n')
+}
+
+export async function extractJob(
+  provider: Provider,
+  request: ExtractRequest,
+): Promise<ExtractResult> {
+  const json = await provider.complete({
     system: SYSTEM_PROMPT,
-    output_config: {
-      // Short, scoped extraction — low effort keeps latency and cost down
-      // without hurting quality on a task this bounded.
-      effort: 'low',
-      format: { type: 'json_schema', schema: RESULT_SCHEMA },
-    },
-    messages: [
-      {
-        role: 'user',
-        content: [
-          `Write the output in ${style}`,
-          '',
-          `Saved customers: ${formatHints(request.knownCustomers)}`,
-          `Saved vehicles: ${formatHints(request.knownVehicles)}`,
-          '',
-          'Transcript:',
-          request.transcript,
-        ].join('\n'),
-      },
-    ],
+    user: buildUserMessage(request),
+    schema: RESULT_SCHEMA as unknown as Record<string, unknown>,
+    schemaName: 'job_extraction',
   })
 
-  return parseResult(response)
+  return parseResult(provider.name, json)
 }
 
 function formatHints(values: string[]): string {
@@ -111,19 +104,35 @@ function formatHints(values: string[]): string {
 }
 
 /**
- * Reads the structured output. Throws rather than returning a partial result —
- * the caller degrades to manual entry, which always works.
+ * Validates and sanitises whatever the provider returned.
+ *
+ * This runs for every provider, which is the point of the seam: a cheap model
+ * that returns a plausible-looking object with a `labourHours` field bolted on
+ * is stripped here by the same `sanitise` the local parser goes through. A
+ * provider can be swapped for a cheaper one without re-auditing the rule that
+ * voice never fills in money or hours.
+ *
+ * Throws rather than returning a partial result — the caller degrades to manual
+ * entry, which always works.
  */
-export function parseResult(response: Anthropic.Message): ExtractResult {
-  if (response.stop_reason === 'refusal') {
-    throw new Error('refusal')
+export function parseResult(providerName: string, json: string): ExtractResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    throw new ProviderError(providerName, null, 'response was not JSON')
   }
 
-  const textBlock = response.content.find(
-    (block): block is Anthropic.TextBlock => block.type === 'text',
-  )
-  if (!textBlock) throw new Error('no text block in response')
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new ProviderError(providerName, null, 'response was not an object')
+  }
 
-  const parsed = JSON.parse(textBlock.text) as ExtractResult
-  return sanitise(parsed)
+  const result = parsed as Partial<ExtractResult>
+  if (!Array.isArray(result.workItems)) {
+    // The one field the app genuinely needs. A model that omits it has not
+    // understood the task, and a form filled from it would look broken.
+    throw new ProviderError(providerName, null, 'response had no workItems')
+  }
+
+  return sanitise(parsed as ExtractResult)
 }

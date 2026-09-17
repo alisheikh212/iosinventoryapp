@@ -1,6 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { checkEntitlement, withinRateLimit } from './entitlement'
 import { extractJob, type ExtractRequest } from './extract'
+import { providerFor, ProviderError, type ProviderEnv } from './providers'
 
 /**
  * The only server this app has.
@@ -11,8 +11,7 @@ import { extractJob, type ExtractRequest } from './extract'
  * (docs/ARCHITECTURE.md §2).
  */
 
-export type Env = {
-  ANTHROPIC_API_KEY: string
+export type Env = ProviderEnv & {
   REVENUECAT_SECRET_KEY?: string
   VOICE_RATE_LIMIT?: KVNamespace
   DAILY_LIMIT?: string
@@ -58,10 +57,19 @@ export default {
       return cors(json({ error: 'rate_limited' }, 429))
     }
 
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
+    let provider
+    try {
+      provider = providerFor(env)
+    } catch (error) {
+      // A misconfigured Worker is an operator error, not a user error. It is
+      // called out separately so it does not hide inside "extraction failed"
+      // and get mistaken for a flaky model.
+      console.error('provider_misconfigured', errorLabel(error))
+      return cors(json({ error: 'provider_not_configured' }, 500))
+    }
 
     try {
-      const result = await extractJob(client, parsed.request)
+      const result = await extractJob(provider, parsed.request)
       return cors(json(result, 200))
     } catch (error) {
       // Never log the transcript or the extracted fields — they contain
@@ -112,7 +120,7 @@ function stringList(value: unknown): string[] {
 
 /** Error type only — never the message, which can echo request content. */
 function errorLabel(error: unknown): string {
-  if (error instanceof Anthropic.APIError) return `anthropic_${error.status ?? 'unknown'}`
+  if (error instanceof ProviderError) return error.label
   if (error instanceof Error) return error.name
   return 'unknown'
 }

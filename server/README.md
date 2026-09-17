@@ -14,7 +14,7 @@ transcript + region + vocabulary hints
         ↓  POST /voice/extract
   verify entitlement (RevenueCat)
   per-device daily rate limit (KV)
-  Claude with a JSON schema
+  the configured model, with a JSON schema
   content validation (src/sanitise.ts)
         ↓
 { customerName, vehicle, mileage, workItems }
@@ -36,12 +36,44 @@ npm install
 npx wrangler login
 ```
 
-Secrets (never committed):
+Secrets (never committed). **One model key is required** — pick a provider:
 
 ```bash
-npx wrangler secret put ANTHROPIC_API_KEY      # required
+# Option A — OpenRouter: one key, many models, and the cheap route.
+npx wrangler secret put OPENROUTER_API_KEY
+
+# Option B — Claude directly.
+npx wrangler secret put ANTHROPIC_API_KEY
+
 npx wrangler secret put REVENUECAT_SECRET_KEY  # once the Apple account exists
 ```
+
+### Choosing a provider and model
+
+Set nothing else and the Worker uses whichever key it finds, with that
+provider's default model (`google/gemini-2.5-flash` on OpenRouter,
+`claude-opus-5` on Anthropic). To be explicit, or to change model, set these in
+`wrangler.toml` under `[vars]`:
+
+```toml
+VOICE_PROVIDER = "openrouter"
+VOICE_MODEL    = "google/gemini-2.5-flash"
+```
+
+Any OpenRouter model id works — `google/gemini-2.5-flash`,
+`openai/gpt-4.1-mini`, `meta-llama/llama-3.3-70b-instruct` and so on. Extraction
+is a bounded task, so cheap models do it well; try one before paying for a
+frontier model.
+
+Two rules the seam enforces regardless of which model you choose:
+
+- **Its output is never trusted.** Every response is parsed, shape-checked and
+  run through `src/sanitise.ts` before it reaches the app, so a model that
+  ignores the schema and volunteers a labour rate has it stripped. Swapping to a
+  cheaper model does not require re-auditing that guarantee.
+- **A typo in `VOICE_PROVIDER` fails loudly.** It will not quietly fall back to
+  the other key, which is how you end up paying frontier prices believing you
+  had switched.
 
 > ⚠️ **While `REVENUECAT_SECRET_KEY` is unset the entitlement check allows every
 > request.** That is intentional for local development and must not be deployed
@@ -57,7 +89,7 @@ npx wrangler kv namespace create VOICE_RATE_LIMIT
 ## Run locally
 
 ```bash
-echo 'ANTHROPIC_API_KEY=sk-ant-...' > .dev.vars   # gitignored
+echo 'OPENROUTER_API_KEY=sk-or-...' > .dev.vars   # gitignored
 npx wrangler dev --port 8788
 ```
 
@@ -72,19 +104,25 @@ npx wrangler deploy
 
 ## Cost
 
-Extraction is one short Claude call per voice note — a few hundred input tokens
-plus the transcript, and a small JSON response. `DAILY_LIMIT` (default 200 per
-device per day) bounds abuse and runaway spend. Watch real usage before tuning
-it; the limit exists to cap the tail, not to ration normal use.
+Extraction is one short call per voice note — a few hundred input tokens plus
+the transcript, and a small JSON response. That is why the model choice matters
+so little to quality and so much to the bill: on a cheap model this rounds to a
+fraction of a penny per job.
 
-The model is set in `src/extract.ts`. It runs at `effort: "low"` because the
-task is short and bounded — raise it only if extraction quality on real
-transcripts proves insufficient, and re-measure cost when you do.
+`DAILY_LIMIT` (default 200 per device per day) bounds abuse and runaway spend.
+Watch real usage before tuning it; the limit exists to cap the tail, not to
+ration normal use.
+
+The Anthropic path runs at `effort: "low"` and the OpenRouter path at
+`temperature: 0`, both because the task is short and bounded. Raise either only
+if quality on real transcripts proves insufficient, and re-measure cost when you
+do.
 
 ## Privacy
 
 - Audio is never sent here.
 - Transcripts are never logged. Errors log a type label only
-  (`extract_failed anthropic_401`), never request content — verified by test.
+  (`extract_failed openrouter_401`), never request content — verified by test.
+  The provider name appears in that label; an API key never does.
 - Nothing is persisted. The KV namespace stores a per-device request count and
   nothing else.

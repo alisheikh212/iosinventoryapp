@@ -40,6 +40,7 @@ npm test             # jest
 npx expo run:ios     # full native build (needed after adding native deps)
 
 cd server && npx wrangler dev    # the voice extraction Worker (see server/README.md)
+cd server && npx tsc --noEmit    # the Worker has its own tsconfig
 ```
 
 The app and the Worker have **separate** tsconfigs — the app's excludes
@@ -62,8 +63,15 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
    escape hatch. Tests cover all three. Adding an event means editing that
    union — which is the moment to ask whether it should exist.
 5. **Invoice numbers are allocated at finalise, never at draft.**
-6. **Invoices snapshot business details and totals** at finalise and are never
-   recomputed from live data.
+6. **Invoices snapshot the whole billed document** at finalise — business
+   details, customer, vehicle, work, parts, labour and totals — and are never
+   recomputed from live data. The row always froze its totals, but until
+   2026-09-17 the renderer rebuilt the document from the live job, so an
+   invoice was only correct for as long as nobody edited that job afterwards.
+   Freezing the *inputs* is what makes drift impossible: totals are a pure
+   function of them. `documentSnapshotJson` is nullable, and invoices issued
+   before it existed fall back to the live job — that is the old behaviour, and
+   the best available for a record that was never captured.
 7. **Voice never populates a monetary value or an hour count.** Enforced three
    times over: no field in the schema, forbidden by the prompt, and stripped by
    `src/voice/sanitise.ts` — which the seam applies to **both** the local and
@@ -72,10 +80,16 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
 
    Extraction has two interchangeable implementations behind
    `src/voice/extract.ts`. Local parsing is the default (free, offline);
-   setting `EXPO_PUBLIC_VOICE_API_URL` switches to the Claude Worker with local
+   setting `EXPO_PUBLIC_VOICE_API_URL` switches to the Worker with local
    fallback. **No code change to switch** — see docs/ARCHITECTURE.md §7. When
    editing either implementation, keep `__tests__/voice/contract.test.ts`
    passing for both: it is what makes the switch safe.
+
+   The Worker is **vendor-neutral**. `server/src/providers/` chooses between
+   OpenRouter (any model) and Anthropic from configuration alone. Validation
+   and `sanitise()` live outside every provider, in `server/src/extract.ts`, so
+   the model can be chosen on price without re-auditing rule 7 — a cheap model
+   that volunteers a labour rate has it stripped like any other.
 8. **Entitlement checks fail open.** Never lock a paying user out of billing.
 9. **Minimum 17pt text, minimum 56pt touch targets, 7:1 text contrast.**
    Tokens live in `src/ui/tokens.ts`; colour comes from `useTheme()` so the app

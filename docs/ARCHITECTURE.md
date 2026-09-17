@@ -195,7 +195,7 @@ file is never data loss.
   POST /voice/extract   JSON: transcript + region + vocabulary hints
         │               (hints = user's existing customer + vehicle names)
         ▼
-  Worker: verify entitlement → rate-limit → Claude (JSON schema) → sanitise
+  Worker: verify entitlement → rate-limit → LLM (JSON schema) → sanitise
         │
         ▼
   { customerName?, vehicle?, mileage?, workItems: [] }
@@ -205,8 +205,9 @@ file is never data loss.
   transcript shown beneath the form, everything editable
 ```
 
-**Transcription runs on the device, not the server.** Claude has no audio
-input, so transcription needs a separate path either way — and doing it on the
+**Transcription runs on the device, not the server.** The extraction models
+take text, not audio, so transcription needs a separate path either way — and
+doing it on the
 phone is better on three axes at once: it costs nothing, the customer's voice
 is never uploaded (which is the privacy concern in PRD §6), and it keeps
 working with no signal. Only the resulting text is sent anywhere.
@@ -216,9 +217,9 @@ working with no signal. Only the resulting text is sent anywhere.
 Turning a transcript into fields has **two interchangeable implementations
 behind one function**, `src/voice/extract.ts`:
 
-| | `src/voice/parseLocal.ts` | `server/` → Claude |
+| | `src/voice/parseLocal.ts` | `server/` → an LLM |
 |---|---|---|
-| Cost | free | ~$1/user/month at heavy use |
+| Cost | free | fractions of a penny per job on a cheap model |
 | Latency | instant | a network round trip |
 | Offline | works | falls back to local |
 | Strength | the user's **own** saved customers and vehicles — a closed set | rambling speech, new customers, tidy prose |
@@ -232,6 +233,32 @@ EXPO_PUBLIC_VOICE_API_URL=https://<your-worker>.workers.dev
 Set → the app calls the Worker, and falls back to local parsing if the call
 fails, so a dead signal never leaves the user with nothing. Unset → the app is
 entirely local, with no server and no cost. **No code changes either way.**
+
+#### Which model the Worker calls
+
+The Worker is **not tied to one vendor.** `server/src/providers/` holds a seam
+of the same shape as the local ⇄ remote one: a provider takes a system prompt,
+a user message and a JSON schema, and returns JSON text. Two implementations
+exist — OpenRouter (one key, any model) and Anthropic — and which runs is
+configuration, not code:
+
+```bash
+npx wrangler secret put OPENROUTER_API_KEY
+# optionally, in wrangler.toml [vars]:
+#   VOICE_PROVIDER = "openrouter"
+#   VOICE_MODEL    = "google/gemini-2.5-flash"
+```
+
+Set neither variable and whichever key exists is used, OpenRouter first. See
+`server/README.md` for the full procedure.
+
+The point of putting the vendor behind a seam is that **the model can be chosen
+on price without re-auditing the safety rules.** Parsing, shape-checking and
+`sanitise()` run in `server/src/extract.ts`, outside every provider, so a
+cheaper model that ignores the schema and volunteers a labour rate has it
+stripped exactly as the local parser's output would be. Extraction is a bounded
+task; cheap models do it well, and the seam is what makes trying one a
+redeploy instead of a rewrite.
 
 Three things keep that switch safe, and should be preserved:
 

@@ -3,14 +3,29 @@ main = "src/index.ts"
 compatibility_date = "2026-08-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Secrets — set with `npx wrangler secret put <NAME>`, never committed:
-#   ANTHROPIC_API_KEY       required
+# Secrets — set with `npx wrangler secret put <NAME>`, never committed.
+#
+# One model key is required. Which provider runs is decided by whichever key
+# is set, or by VOICE_PROVIDER when both are:
+#
+#   OPENROUTER_API_KEY      one key, many models — the cheap option
+#   ANTHROPIC_API_KEY       Claude directly
+#
 #   REVENUECAT_SECRET_KEY   optional until the Apple Developer Program exists;
 #                           while unset the entitlement check allows everything,
 #                           which is fine locally and must not ship.
 
 [vars]
 DAILY_LIMIT = "200"
+
+# Optional. Leave both unset and the Worker uses whichever key is configured
+# with that provider's default model.
+#
+#   VOICE_PROVIDER = "openrouter"   # or "anthropic"
+#   VOICE_MODEL    = "google/gemini-2.5-flash"
+#
+# Model is a configuration value on purpose: this task is bounded enough that a
+# cheap model does it well, and swapping is a redeploy rather than a rewrite.
 
 # Per-device daily counter. Create with:
 #   npx wrangler kv namespace create VOICE_RATE_LIMIT

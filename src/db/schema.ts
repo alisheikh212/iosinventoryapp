@@ -238,6 +238,20 @@ export const invoice = sqliteTable(
     taxLabel: text('tax_label').notNull(),
     templateId: text('template_id').notNull(),
     businessSnapshotJson: text('business_snapshot_json').notNull(),
+    /**
+     * The job as it was billed: customer, vehicle, work, parts and labour.
+     *
+     * Totals were already frozen on this row, but the renderer rebuilt them
+     * from the live job, so an invoice was only correct for as long as nobody
+     * touched the job afterwards. Freezing the *inputs* is what makes that
+     * impossible: totals are a pure function of these fields, so a document
+     * rendered from them can never disagree with the figures stored beside it.
+     *
+     * Nullable because invoices finalised before this existed have none. Those
+     * fall back to the live job, which is exactly the old behaviour and no
+     * worse than what they had.
+     */
+    documentSnapshotJson: text('document_snapshot_json'),
 
     /** Null means unpaid. Drives the Earnings screen in P1. */
     paidAt: text('paid_at'),

@@ -1,4 +1,8 @@
-import { parseSnapshot } from '@/db/repositories/invoiceRepo'
+import {
+  documentSnapshotOf,
+  parseDocumentSnapshot,
+  parseSnapshot,
+} from '@/db/repositories/invoiceRepo'
 import { listPhotos } from '@/db/repositories/photoRepo'
 import { getSignature } from '@/db/repositories/signatureRepo'
 import { readPhotosAsDataUris } from '@/media/photos'
@@ -31,35 +35,24 @@ export function viewModelForInvoice(
   const region = regionFor(snapshot.regionCode)
   const signature = getSignature(detail.job.id)
 
+  // The billed document, not the current one. Invoices issued before documents
+  // were snapshotted have none, and fall back to the live job — the old
+  // behaviour, which is the best that can be done for a record that was never
+  // captured. Everything issued from now on reprints exactly as it was sent.
+  const billed = parseDocumentSnapshot(invoice.documentSnapshotJson) ?? documentSnapshotOf(detail)
+
   return buildInvoiceViewModel(
     {
       number: invoice.number,
       issuedAt: new Date(invoice.issuedAt),
-      customer: detail.customer
-        ? {
-            name: detail.customer.name,
-            phone: detail.customer.phone,
-            email: detail.customer.email,
-          }
-        : null,
-      vehicle: detail.vehicle
-        ? {
-            year: detail.vehicle.year,
-            make: detail.vehicle.make,
-            model: detail.vehicle.model,
-            plate: detail.vehicle.plate,
-          }
-        : null,
-      mileage: detail.job.mileage,
-      workItems: detail.workItems.map((item) => item.description),
-      parts: detail.parts.map((part) => ({
-        description: part.description,
-        quantityCenti: part.quantityCenti,
-        unitCostMinor: part.unitCostMinor,
-      })),
-      labourHoursCenti: detail.job.labourHoursCenti,
-      labourRateMinor: detail.job.labourRateMinor,
-      notes: detail.job.notes,
+      customer: billed.customer,
+      vehicle: billed.vehicle,
+      mileage: billed.mileage,
+      workItems: billed.workItems,
+      parts: billed.parts,
+      labourHoursCenti: billed.labourHoursCenti,
+      labourRateMinor: billed.labourRateMinor,
+      notes: billed.notes,
       signatureSvgPath: signature?.svgPath ?? null,
       signedName: signature?.signedName ?? null,
       // Files are read and base64-encoded only here, at the moment the document

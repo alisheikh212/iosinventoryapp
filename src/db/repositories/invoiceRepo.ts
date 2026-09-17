@@ -5,7 +5,7 @@ import { db } from '../client'
 import { newId, nowIso } from '../ids'
 import { invoice, job, type Business, type Invoice } from '../schema'
 import { allocateInvoiceNumber } from './businessRepo'
-import { getJob } from './jobRepo'
+import { getJob, type JobWithRelations } from './jobRepo'
 
 /**
  * Invoices. Everything on this row is frozen at finalise — the document has
@@ -63,6 +63,66 @@ export function parseSnapshot(json: string): BusinessSnapshot {
 }
 
 /**
+ * The job exactly as it was billed.
+ *
+ * Everything the printed document says about the work, frozen at finalise.
+ * The totals on the invoice row are a pure function of these fields, which is
+ * what guarantees a reprint years later matches the figures the customer was
+ * originally sent — even if the job, the customer's name or the vehicle has
+ * been edited since.
+ */
+export type DocumentSnapshot = {
+  customer: { name: string; phone: string | null; email: string | null } | null
+  vehicle: {
+    year: number | null
+    make: string | null
+    model: string | null
+    plate: string | null
+  } | null
+  mileage: number | null
+  workItems: string[]
+  parts: { description: string; quantityCenti: number; unitCostMinor: number }[]
+  labourHoursCenti: number
+  labourRateMinor: number
+  notes: string | null
+}
+
+export function documentSnapshotOf(detail: JobWithRelations): DocumentSnapshot {
+  return {
+    customer: detail.customer
+      ? {
+          name: detail.customer.name,
+          phone: detail.customer.phone,
+          email: detail.customer.email,
+        }
+      : null,
+    vehicle: detail.vehicle
+      ? {
+          year: detail.vehicle.year,
+          make: detail.vehicle.make,
+          model: detail.vehicle.model,
+          plate: detail.vehicle.plate,
+        }
+      : null,
+    mileage: detail.job.mileage,
+    workItems: detail.workItems.map((item) => item.description),
+    parts: detail.parts.map((part) => ({
+      description: part.description,
+      quantityCenti: part.quantityCenti,
+      unitCostMinor: part.unitCostMinor,
+    })),
+    labourHoursCenti: detail.job.labourHoursCenti,
+    labourRateMinor: detail.job.labourRateMinor,
+    notes: detail.job.notes,
+  }
+}
+
+/** Null for invoices finalised before documents were snapshotted. */
+export function parseDocumentSnapshot(json: string | null): DocumentSnapshot | null {
+  return json === null ? null : (JSON.parse(json) as DocumentSnapshot)
+}
+
+/**
  * Turns a draft job into an invoice: computes totals, allocates the next
  * number, and freezes both onto the row. Idempotent — finalising an already
  * finalised job returns the existing invoice rather than burning a number.
@@ -101,6 +161,7 @@ export function finaliseJob(jobId: string, business: Business): Invoice {
     taxLabel: business.taxLabel,
     templateId: business.templateId,
     businessSnapshotJson: JSON.stringify(snapshotOf(business)),
+    documentSnapshotJson: JSON.stringify(documentSnapshotOf(detail)),
 
     paidAt: null,
     pdfUri: null,

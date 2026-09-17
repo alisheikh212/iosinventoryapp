@@ -228,7 +228,8 @@ transcript is sent for extraction.
 - [ ] Entitlement rejection against a live RevenueCat key (needs Apple account)
 
 **Deployment prerequisites (Ali)**
-- Anthropic API key → `wrangler secret put ANTHROPIC_API_KEY`
+- A model API key → `wrangler secret put OPENROUTER_API_KEY` (one key, any
+  model — the cheap route) **or** `wrangler secret put ANTHROPIC_API_KEY`
 - Cloudflare account (free tier) → `wrangler login`, `wrangler deploy`
 - KV namespace for the rate-limit counter
 - ⚠️ While `REVENUECAT_SECRET_KEY` is unset the endpoint allows every request —
