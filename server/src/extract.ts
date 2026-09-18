@@ -68,7 +68,9 @@ Work items are the jobs performed, one per item, written as a customer would wan
 
 Match names and vehicles against the supplied lists when the transcript plausibly refers to one of them — speech recognition mangles proper nouns, so prefer a known customer or vehicle over a literal transcription. If nothing matches, use what was said.
 
-A registration plate should be uppercase with the speaker's spacing preserved.`
+A registration plate should be uppercase with the speaker's spacing preserved.
+
+Mileage is the one number you do extract, so read it the way a driver says it. "A hundred and eighty k", "180k" and "a hundred and eighty thousand" all mean 180000 — k means thousand on an odometer, never a literal 180. "Eighty four three" after a thousands figure means 84300. An odometer reading below 1000 is possible but rare, so prefer the thousands reading unless the speaker clearly means a nearly new vehicle. If you cannot tell, return null rather than a figure that is out by a thousand.`
 
 export function buildUserMessage(request: ExtractRequest): string {
   const style = REGION_STYLE[request.regionCode] ?? REGION_STYLE.GB

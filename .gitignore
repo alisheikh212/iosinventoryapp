@@ -34,6 +34,12 @@ yarn-error.*
 .env
 .env*.local
 
+# Worker secrets. Deliberately unanchored so it matches at *any* depth, not
+# just server/. An empty .dev.vars was created at the repo root on 2026-09-18
+# and git add -A staged it, because the only ignore rule lived in
+# server/.gitignore. It happened to be empty; the next one would not be.
+.dev.vars
+
 # typescript
 *.tsbuildinfo
 
