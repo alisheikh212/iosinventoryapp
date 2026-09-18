@@ -27,19 +27,37 @@ export type Provider = {
   complete(request: CompletionRequest): Promise<string>
 }
 
-/** Thrown for a provider-side failure. The caller degrades to manual entry. */
+/**
+ * Thrown for a provider-side failure. The caller degrades to manual entry.
+ *
+ * `reason` is a fixed slug, not free text, so it can go in a log line without
+ * any chance of carrying a customer's name or plate with it. It exists because
+ * a label of `openrouter_unknown` was true and useless: an intermittent
+ * one-in-three failure looked identical to a hard outage.
+ */
+export type FailureReason =
+  | 'http_error'
+  | 'error_body'
+  | 'empty_completion'
+  | 'not_json'
+  | 'not_object'
+  | 'missing_work_items'
+  | 'refusal'
+  | 'no_text_block'
+  | 'request_failed'
+
 export class ProviderError extends Error {
   constructor(
     readonly provider: string,
     readonly status: number | null,
-    message: string,
+    readonly reason: FailureReason,
   ) {
-    super(message)
+    super(reason)
     this.name = 'ProviderError'
   }
 
-  /** Safe to log: names the provider and the status, never the content. */
+  /** Safe to log: provider, reason and status only — never any content. */
   get label(): string {
-    return `${this.provider}_${this.status ?? 'unknown'}`
+    return `${this.provider}_${this.reason}${this.status === null ? '' : `_${this.status}`}`
   }
 }

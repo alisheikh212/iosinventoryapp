@@ -39,15 +39,15 @@ export function anthropicProvider(apiKey: string, model = DEFAULT_MODEL): Provid
         const textBlock = response.content.find(
           (block): block is Anthropic.TextBlock => block.type === 'text',
         )
-        if (!textBlock) throw new ProviderError('anthropic', null, 'no text block')
+        if (!textBlock) throw new ProviderError('anthropic', null, 'no_text_block')
 
         return textBlock.text
       } catch (error) {
         if (error instanceof ProviderError) throw error
         if (error instanceof Anthropic.APIError) {
-          throw new ProviderError('anthropic', error.status ?? null, 'request failed')
+          throw new ProviderError('anthropic', error.status ?? null, 'request_failed')
         }
-        throw new ProviderError('anthropic', null, 'request failed')
+        throw new ProviderError('anthropic', null, 'request_failed')
       }
     },
   }

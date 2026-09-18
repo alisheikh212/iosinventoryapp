@@ -1,4 +1,4 @@
-import { ProviderError, type Provider } from './providers/types'
+import { ProviderError, type FailureReason, type Provider } from './providers/types'
 import { sanitise, type ExtractResult } from '../../src/voice/sanitise'
 
 /**
@@ -86,18 +86,54 @@ export function buildUserMessage(request: ExtractRequest): string {
   ].join('\n')
 }
 
+/**
+ * Failures worth trying once more.
+ *
+ * Observed on 2026-09-18: roughly one call in three came back with no content
+ * at all, then eight in a row succeeded. Upstream routing hiccups look like
+ * this. It matters more here than the raw numbers suggest, because a failed
+ * call does not show an error — it silently falls back to local parsing, and
+ * the user simply sees voice "not working properly" again, which is the exact
+ * complaint this feature exists to fix.
+ *
+ * A malformed *answer* is not retried. If the model returns JSON without work
+ * items it has misunderstood the task, and asking again at the same
+ * temperature mostly buys latency.
+ */
+const TRANSIENT: ReadonlySet<FailureReason> = new Set([
+  'empty_completion',
+  'error_body',
+  'request_failed',
+])
+
+function isWorthRetrying(error: unknown): boolean {
+  if (!(error instanceof ProviderError)) return false
+  if (TRANSIENT.has(error.reason)) return true
+  // Server-side and rate-limit HTTP failures, but never a 4xx we caused.
+  return error.reason === 'http_error' && error.status !== null &&
+    (error.status >= 500 || error.status === 429)
+}
+
 export async function extractJob(
   provider: Provider,
   request: ExtractRequest,
 ): Promise<ExtractResult> {
-  const json = await provider.complete({
+  const call = {
     system: SYSTEM_PROMPT,
     user: buildUserMessage(request),
     schema: RESULT_SCHEMA as unknown as Record<string, unknown>,
     schemaName: 'job_extraction',
-  })
+  }
 
-  return parseResult(provider.name, json)
+  try {
+    return parseResult(provider.name, await provider.complete(call))
+  } catch (error) {
+    if (!isWorthRetrying(error)) throw error
+    // One retry, not a loop: the user is holding a phone waiting for a form to
+    // fill, and a second failure is better spent on local parsing than on a
+    // third round trip.
+    return parseResult(provider.name, await provider.complete(call))
+  }
 }
 
 function formatHints(values: string[]): string {
@@ -122,18 +158,18 @@ export function parseResult(providerName: string, json: string): ExtractResult {
   try {
     parsed = JSON.parse(json)
   } catch {
-    throw new ProviderError(providerName, null, 'response was not JSON')
+    throw new ProviderError(providerName, null, 'not_json')
   }
 
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new ProviderError(providerName, null, 'response was not an object')
+    throw new ProviderError(providerName, null, 'not_object')
   }
 
   const result = parsed as Partial<ExtractResult>
   if (!Array.isArray(result.workItems)) {
     // The one field the app genuinely needs. A model that omits it has not
     // understood the task, and a form filled from it would look broken.
-    throw new ProviderError(providerName, null, 'response had no workItems')
+    throw new ProviderError(providerName, null, 'missing_work_items')
   }
 
   return sanitise(parsed as ExtractResult)

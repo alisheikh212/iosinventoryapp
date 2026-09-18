@@ -1,4 +1,4 @@
-import { parseResult } from '../../server/src/extract'
+import { extractJob, parseResult } from '../../server/src/extract'
 import { unwrapJson } from '../../server/src/providers/openrouter'
 import { ProviderConfigError, selectProvider } from '../../server/src/providers/select'
 
@@ -118,5 +118,91 @@ describe('never trusting the provider', () => {
   it('throws when workItems is missing, rather than filling a blank form', () => {
     const noWork = JSON.stringify({ customerName: 'Dave', vehicle: null, mileage: null })
     expect(() => parseResult('openrouter', noWork)).toThrow()
+  })
+})
+
+describe('retrying a transient provider failure', () => {
+  // A failed call does not surface an error to the user — it silently falls
+  // back to local parsing, so they just see voice "not working" again. That is
+  // why an intermittent empty response is worth one more round trip.
+  const { ProviderError } = jest.requireActual<
+    typeof import('../../server/src/providers/types')
+  >('../../server/src/providers/types')
+
+  const valid = JSON.stringify({
+    customerName: null,
+    vehicle: { year: null, make: 'Vauxhall', model: 'Corsa', plate: 'BD64 WRX' },
+    mileage: 92000,
+    workItems: ['Replaced the alternator'],
+  })
+
+  const request = {
+    transcript: 'Vauxhall Corsa BD64 WRX, replaced the alternator',
+    regionCode: 'GB',
+    knownCustomers: [],
+    knownVehicles: [],
+  }
+
+  const providerThatFailsOnce = (error: Error) => {
+    let calls = 0
+    return {
+      name: 'openrouter',
+      complete: jest.fn(async () => {
+        calls += 1
+        if (calls === 1) throw error
+        return valid
+      }),
+    }
+  }
+
+  it('succeeds on the second attempt after an empty completion', async () => {
+    const provider = providerThatFailsOnce(
+      new ProviderError('openrouter', null, 'empty_completion'),
+    )
+
+    const result = await extractJob(provider, request)
+    expect(result.workItems).toEqual(['Replaced the alternator'])
+    expect(provider.complete).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries a 429 and a 503, which are not our fault', async () => {
+    for (const status of [429, 503]) {
+      const provider = providerThatFailsOnce(
+        new ProviderError('openrouter', status, 'http_error'),
+      )
+      await expect(extractJob(provider, request)).resolves.toBeDefined()
+      expect(provider.complete).toHaveBeenCalledTimes(2)
+    }
+  })
+
+  it('does not retry a 400, which would fail identically', async () => {
+    const provider = providerThatFailsOnce(
+      new ProviderError('openrouter', 400, 'http_error'),
+    )
+
+    await expect(extractJob(provider, request)).rejects.toThrow()
+    expect(provider.complete).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry a malformed answer — asking again just costs latency', async () => {
+    const provider = {
+      name: 'openrouter',
+      complete: jest.fn(async () => JSON.stringify({ customerName: 'Dave' })),
+    }
+
+    await expect(extractJob(provider, request)).rejects.toThrow()
+    expect(provider.complete).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives up after one retry rather than looping', async () => {
+    const provider = {
+      name: 'openrouter',
+      complete: jest.fn(async () => {
+        throw new ProviderError('openrouter', null, 'empty_completion')
+      }),
+    }
+
+    await expect(extractJob(provider, request)).rejects.toThrow()
+    expect(provider.complete).toHaveBeenCalledTimes(2)
   })
 })

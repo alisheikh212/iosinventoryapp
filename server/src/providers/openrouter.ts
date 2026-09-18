@@ -57,7 +57,7 @@ export function openRouterProvider(apiKey: string, model = DEFAULT_MODEL): Provi
       if (!response.ok) {
         // The body can echo the request, which contains a customer's name and
         // registration plate, so it is never read into the error.
-        throw new ProviderError('openrouter', response.status, 'request failed')
+        throw new ProviderError('openrouter', response.status, 'http_error')
       }
 
       const body = (await response.json()) as {
@@ -65,11 +65,11 @@ export function openRouterProvider(apiKey: string, model = DEFAULT_MODEL): Provi
         error?: { message?: string }
       }
 
-      if (body.error) throw new ProviderError('openrouter', null, 'provider error')
+      if (body.error) throw new ProviderError('openrouter', null, 'error_body')
 
       const content = body.choices?.[0]?.message?.content
       if (typeof content !== 'string' || content.trim() === '') {
-        throw new ProviderError('openrouter', null, 'empty completion')
+        throw new ProviderError('openrouter', null, 'empty_completion')
       }
 
       return unwrapJson(content)
