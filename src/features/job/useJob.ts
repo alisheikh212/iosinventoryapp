@@ -3,7 +3,6 @@ import { calculateTotals, type Totals } from '@/domain/totals'
 import { messageForUser } from '@/errors'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import {
-  createCustomer,
   findOrCreateCustomer,
   listCustomers,
   updateCustomer,
@@ -91,8 +90,14 @@ export function useJob(jobId: string) {
       if (customerId) {
         updateCustomer(customerId, { name: trimmed })
       } else {
-        const created = createCustomer({ name: trimmed })
-        updateJob(jobId, { customerId: created.id })
+        // Reused, for the same reason the voice path reuses: typing a
+        // regular's name on their next job is the commonest way a duplicate
+        // got created, and it is the same person either way. Safe here
+        // because the field commits on blur rather than per keystroke — were
+        // it per keystroke, typing "Tom" would attach the job to an existing
+        // Tom before the surname arrived.
+        const matched = findOrCreateCustomer({ name: trimmed })
+        updateJob(jobId, { customerId: matched.id })
       }
       reload()
     },
