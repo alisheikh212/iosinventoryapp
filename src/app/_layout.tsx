@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { useDatabaseMigrations } from '@/db/client'
 import { logError } from '@/log'
+import { AnimatedSplash } from '@/ui/AnimatedSplash'
 import { ErrorBoundary } from '@/ui/ErrorBoundary'
 import { ThemeProvider, useTheme } from '@/ui/ThemeProvider'
 import { fontFamily, fontSize, spacing } from '@/ui/tokens'
@@ -70,7 +71,7 @@ function AppShell() {
           }
         />
       ) : !success || !fontsReady ? (
-        <Blocking spinner />
+        <AnimatedSplash fontReady={fontsReady} />
       ) : (
         <Stack
           screenOptions={{
