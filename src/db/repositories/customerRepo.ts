@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, like, or } from 'drizzle-orm'
+import { findCustomerByName } from '../../domain/customerName'
 import { db } from '../client'
 import { newId, nowIso } from '../ids'
 import { customer, vehicle, type Customer } from '../schema'
@@ -89,6 +90,41 @@ export function createCustomer(draft: CustomerDraft): Customer {
 
   db.insert(customer).values(row).run()
   return row
+}
+
+/**
+ * An existing, non-deleted customer with this name, or null.
+ *
+ * The comparison is exact after normalisation — see `findCustomerByName` in
+ * `src/domain/customerName.ts` for why the bar is set there and not lower.
+ *
+ * Matching happens in TypeScript rather than in the WHERE clause on purpose.
+ * SQLite's `LIKE` folds case for ASCII only, so it would quietly treat "Ümit"
+ * and "ümit" as different people while treating "umit" and "UMIT" as the same
+ * one — the rule would then depend on the alphabet the customer's name happens
+ * to be written in. One tradesperson's customer list is small enough that
+ * reading it is not worth a subtle rule.
+ */
+export function findCustomerNamed(name: string): Customer | null {
+  return findCustomerByName(listCustomers(), name)
+}
+
+/**
+ * The customer with this name, reused if they are already on file and created
+ * otherwise.
+ *
+ * This is what the voice flow and any other "I only know the name" caller
+ * should use. Calling `createCustomer` there logged a second job for a repeat
+ * customer against a brand new row: a duplicate in the Customers list, a split
+ * history, and a duplicated vocabulary hint handed back to the voice extractor,
+ * which made the *next* job that bit more likely to go wrong too.
+ *
+ * Only the name is matched on, and nothing on an existing customer is
+ * overwritten — a saved phone number or note outranks anything inferred from a
+ * spoken sentence.
+ */
+export function findOrCreateCustomer(draft: CustomerDraft): Customer {
+  return findCustomerNamed(draft.name) ?? createCustomer(draft)
 }
 
 export function updateCustomer(id: string, patch: Partial<CustomerDraft>): void {

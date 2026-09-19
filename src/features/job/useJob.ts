@@ -2,7 +2,12 @@ import { useCallback, useState } from 'react'
 import { calculateTotals, type Totals } from '@/domain/totals'
 import { messageForUser } from '@/errors'
 import { getBusiness } from '@/db/repositories/businessRepo'
-import { createCustomer, listCustomers, updateCustomer } from '@/db/repositories/customerRepo'
+import {
+  createCustomer,
+  findOrCreateCustomer,
+  listCustomers,
+  updateCustomer,
+} from '@/db/repositories/customerRepo'
 import {
   addPart,
   addWorkItem,
@@ -162,8 +167,13 @@ export function useJob(jobId: string) {
       if (!current) return
 
       if (result.customerName && !current.job.customerId) {
-        const created = createCustomer({ name: result.customerName })
-        updateJob(jobId, { customerId: created.id })
+        // Reused rather than created, because the second job for a regular is
+        // exactly the case this flow exists for. The extractor was handed the
+        // saved names as vocabulary, so a repeat customer usually comes back
+        // spelled the way they are stored — and a new row at this point would
+        // split their history and feed the extractor the same name twice.
+        const matched = findOrCreateCustomer({ name: result.customerName })
+        updateJob(jobId, { customerId: matched.id })
       }
 
       const customerId = getJob(jobId)?.job.customerId
