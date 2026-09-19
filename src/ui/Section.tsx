@@ -7,13 +7,19 @@ import { PressableScale } from './motion'
 import { fontFamily, fontSize, MIN_TOUCH_TARGET, spacing } from './tokens'
 
 /**
- * A block of content, rendered as a card with its heading above it.
+ * A block of content with its heading above it.
  *
- * Putting the heading outside the card rather than inside is what lets a screen
- * read as a stack of distinct things instead of one long form. Optional
- * sections collapse to a single row so the default view stays short — the job
- * screen is one long scroll, not a wizard, but it must not look intimidating on
- * open (docs/PRD.md §5).
+ * Putting the heading outside rather than inside is what lets a screen read as
+ * a stack of distinct things instead of one long form. Optional sections
+ * collapse to a single row so the default view stays short — the job screen is
+ * one long scroll, not a wizard, but it must not look intimidating on open
+ * (docs/PRD.md §5).
+ *
+ * **`bare` is now the default.** This component used to wrap every section in
+ * a card, which is where most of the app's sameness came from: a two-field
+ * group and an entire invoice preview arrived with identical weight, so no
+ * screen had a hierarchy. A card is now opt-in, for content that genuinely
+ * needs to read as one object.
  */
 
 type Props = {
@@ -24,8 +30,11 @@ type Props = {
   expanded?: boolean
   onToggle?: () => void
   summary?: string | null
-  /** Renders the children bare, for sections that supply their own surfaces. */
-  bare?: boolean
+  /**
+   * Wraps the children in a card. Off by default — reach for it only when the
+   * group is a single object rather than a list of related controls.
+   */
+  carded?: boolean
 }
 
 export function Section({
@@ -35,7 +44,7 @@ export function Section({
   expanded = true,
   onToggle,
   summary,
-  bare = false,
+  carded = false,
 }: Props) {
   const { colors } = useTheme()
 
@@ -63,12 +72,12 @@ export function Section({
   return (
     <View style={styles.section}>
       <Text style={[styles.title, { color: colors.textMuted }]}>{title}</Text>
-      {bare ? (
-        <View style={styles.body}>{children}</View>
-      ) : (
+      {carded ? (
         <Card>
           <View style={styles.body}>{children}</View>
         </Card>
+      ) : (
+        <View style={styles.body}>{children}</View>
       )}
     </View>
   )
@@ -79,7 +88,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,
-    letterSpacing: 1.2,
+    letterSpacing: 0.9,
     textTransform: 'uppercase',
     paddingLeft: spacing.xs,
   },

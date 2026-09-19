@@ -10,12 +10,15 @@ import { pickLogo } from '@/invoice/logo'
 import { sampleInvoiceViewModel } from '@/features/invoice/sampleViewModel'
 import { TemplatePicker } from '@/features/invoice/TemplatePicker'
 import { regionFor } from '@/region/regions'
+import { ListGroup, ListRow } from '@/ui/List'
 import { Segmented } from '@/ui/Segmented'
+import * as haptics from '@/ui/haptics'
 import { Button } from '@/ui/Button'
 import { MoneyField } from '@/ui/MoneyField'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
 import { useTheme, type ThemeMode } from '@/ui/ThemeProvider'
+import { useTabBarInset } from '@/ui/useTabBarInset'
 import { fontFamily, fontSize, radius, spacing } from '@/ui/tokens'
 
 /**
@@ -31,6 +34,7 @@ const APPEARANCE_OPTIONS = [
 
 export default function SettingsScreen() {
   const { colors, mode, setMode } = useTheme()
+  const tabInset = useTabBarInset()
   const [business, setBusiness] = useState<Business | null>(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -124,7 +128,7 @@ export default function SettingsScreen() {
     return (
       <ScrollView
         style={[styles.screen, { backgroundColor: colors.canvas }]}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabInset + spacing.xl }]}
       >
         <View style={styles.centredBlock}>
           <Text style={[styles.title, { color: colors.text }]}>No business details yet</Text>
@@ -173,7 +177,7 @@ export default function SettingsScreen() {
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.canvas }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: tabInset + spacing.xl }]}
     >
       <Section title="Logo">
         {business.logoUri ? (
@@ -280,14 +284,22 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="Tax">
-        <View style={styles.switchRow}>
-          <Text style={[styles.switchLabel, { color: colors.text }]}>Charge {business.taxLabel}</Text>
-          <Switch
-            value={business.taxEnabled}
-            onValueChange={(value) => save({ taxEnabled: value })}
-            accessibilityLabel={`Charge ${business.taxLabel}`}
+        <ListGroup>
+          <ListRow
+            first
+            title={`Charge ${business.taxLabel}`}
+            trailing={
+              <Switch
+                value={business.taxEnabled}
+                onValueChange={(value) => {
+                  haptics.selection()
+                  save({ taxEnabled: value })
+                }}
+                accessibilityLabel={`Charge ${business.taxLabel}`}
+              />
+            }
           />
-        </View>
+        </ListGroup>
         {business.taxEnabled ? (
           <TextField
             label={`${business.taxLabel} rate (%)`}
@@ -343,14 +355,22 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="Photos">
-        <View style={styles.switchRow}>
-          <Text style={[styles.switchLabel, { color: colors.text }]}>Include photos on invoices</Text>
-          <Switch
-            value={business.includePhotosOnInvoice}
-            onValueChange={(value) => save({ includePhotosOnInvoice: value })}
-            accessibilityLabel="Include photos on invoices"
+        <ListGroup>
+          <ListRow
+            first
+            title="Include photos on invoices"
+            trailing={
+              <Switch
+                value={business.includePhotosOnInvoice}
+                onValueChange={(value) => {
+                  haptics.selection()
+                  save({ includePhotosOnInvoice: value })
+                }}
+                accessibilityLabel="Include photos on invoices"
+              />
+            }
           />
-        </View>
+        </ListGroup>
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           Off by default. Photos make the file much larger, which some messaging apps handle
           badly — turn this on if before and after shots are part of what you sell.

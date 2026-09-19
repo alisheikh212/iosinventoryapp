@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons'
+import { BlurView } from 'expo-blur'
 import { Tabs } from 'expo-router'
+import { StyleSheet } from 'react-native'
 import { useTheme } from '@/ui/ThemeProvider'
+import * as haptics from '@/ui/haptics'
 import { fontFamily, fontSize } from '@/ui/tokens'
 
 /**
@@ -8,12 +11,18 @@ import { fontFamily, fontSize } from '@/ui/tokens'
  * database interface (docs/PRD.md §7); Earnings was added once there was real
  * invoice history worth looking at.
  *
- * The icons switch between outline and filled with the active state rather than
- * relying on tint alone, so the current tab is legible in bright sun and to
- * anyone who does not separate the two colours easily.
+ * The icons switch between outline and filled with the active state rather
+ * than relying on tint alone, so the current tab is legible in bright sun and
+ * to anyone who does not separate the two colours easily.
+ *
+ * The bar itself is a translucent material over a hairline rather than a solid
+ * slab. Content scrolling beneath it stays faintly visible, which is what
+ * tells you the list continues past the bar instead of ending at it — and it
+ * is the single detail that most separates a native-feeling tab bar from a
+ * view with buttons pinned to the bottom.
  */
 export default function TabsLayout() {
-  const { colors } = useTheme()
+  const { colors, isDark } = useTheme()
 
   return (
     <Tabs
@@ -29,17 +38,30 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: {
           fontFamily: fontFamily.displaySemi,
-          fontSize: 13,
+          fontSize: fontSize.micro,
+          letterSpacing: 0.1,
         },
+        tabBarBackground: () => (
+          <BlurView
+            tint={isDark ? 'systemThickMaterialDark' : 'systemThickMaterialLight'}
+            intensity={80}
+            style={StyleSheet.absoluteFill}
+          />
+        ),
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          height: 88,
-          paddingTop: 8,
+          position: 'absolute',
+          backgroundColor: 'transparent',
+          borderTopColor: colors.separator,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          // Let the system own the height so the bar sits correctly on every
+          // device and with the home indicator; pinning it to 88 was why it
+          // felt slightly wrong on newer phones.
+          paddingTop: 6,
         },
+        tabBarItemStyle: { paddingTop: 2 },
         sceneStyle: { backgroundColor: colors.canvas },
       }}
+      screenListeners={{ tabPress: () => haptics.selection() }}
     >
       <Tabs.Screen
         name="index"

@@ -87,6 +87,29 @@ export type Palette = {
   /** Marks a field filled from a voice note. */
   voiceTint: string
 
+  /**
+   * Informational blue — drafts, and anything that is "in progress" rather
+   * than good or bad. Added 2026-09-19: the app had only orange plus
+   * green/red, so a draft had to borrow a status colour that implied a
+   * judgement it had not earned.
+   */
+  info: string
+  infoSoft: string
+  /** Deep blue-violet. Data only — the second series in a chart. */
+  data: string
+  dataSoft: string
+  warningSoft: string
+
+  /**
+   * A hairline between rows in a list.
+   *
+   * Distinct from `border`, which outlines a whole surface. A separator is
+   * lighter because it divides *within* a group — using the same value made
+   * every list look like a stack of boxes, which is the thing the list layout
+   * exists to avoid.
+   */
+  separator: string
+
   /** Shadow colour, tuned per theme — a black shadow on dark is invisible. */
   shadow: string
 }
@@ -122,6 +145,13 @@ export const lightPalette: Palette = {
   warning: '#B45309',
 
   voiceTint: orange[50],
+
+  info: '#1D4ED8',
+  infoSoft: '#E8EFFD',
+  data: '#5B4BC4',
+  dataSoft: '#EDEBFA',
+  warningSoft: '#FDF3E3',
+  separator: '#E6EAF1',
 
   shadow: '#0F172A',
 }
@@ -162,6 +192,13 @@ export const darkPalette: Palette = {
 
   voiceTint: '#2A1A10',
 
+  info: '#7DA2FF',
+  infoSoft: '#141B2C',
+  data: '#A599F5',
+  dataSoft: '#1B1830',
+  warningSoft: '#2A2113',
+  separator: '#222834',
+
   shadow: '#000000',
 }
 
@@ -180,6 +217,17 @@ export const spacing = {
   /** Soft modern breathes. Used between major blocks. */
   section: 28,
 } as const
+
+/**
+ * The tab bar's own height, excluding the home indicator.
+ *
+ * The bar is translucent and absolutely positioned so content scrolls beneath
+ * it, which means nothing lays out around it automatically: every scrolling
+ * screen has to reserve this much at the bottom itself, plus the safe-area
+ * inset. `useTabBarInset` does that in one place so the number is not guessed
+ * per screen.
+ */
+export const TAB_BAR_HEIGHT = 50
 
 // ------------------------------------------------------------------ shape
 
@@ -230,23 +278,44 @@ export function elevation(palette: Palette, level: 0 | 1 | 2 | 3): Elevation {
 // ------------------------------------------------------------- typography
 
 /**
- * Manrope carries headings and every number; the system font carries running
- * text, where it is faster to load and more familiar to read.
+ * Cabinet Grotesk carries headings and every number; the system font carries
+ * running text, where it is faster to read and correctly localised.
+ *
+ * Replaced Manrope on 2026-09-19. Manrope is a competent Google font and that
+ * was the problem: it is on enough products that it reads as a default rather
+ * than a decision. Cabinet is slightly condensed with more distinctive
+ * figures, which suits a screen that is mostly money, and it is licensed for
+ * app embedding under the ITF Free Font License (bundled in assets/fonts).
  *
  * Numbers matter more than usual here — a total is the most-looked-at thing on
- * every screen — so figures are set in Manrope with tabular spacing, which
- * keeps columns aligned and stops the total jittering as it counts up.
+ * every screen — so figures are set in the display face with tabular spacing,
+ * which keeps columns aligned and stops a total jittering as it counts up.
  */
 export const fontFamily = {
-  display: 'Manrope_800ExtraBold',
-  displayBold: 'Manrope_700Bold',
-  displaySemi: 'Manrope_600SemiBold',
-  displayMedium: 'Manrope_500Medium',
+  /** Headline figures and page titles. */
+  display: 'Cabinet-Extrabold',
+  /** Names, row titles, anything that must hold its own against a figure. */
+  displayBold: 'Cabinet-Bold',
+  /** Section labels, buttons, badges. */
+  displaySemi: 'Cabinet-Bold',
+  /** Supporting figures and metadata set in the display face. */
+  displayMedium: 'Cabinet-Medium',
+  /** Reserved for the single largest number on a screen. */
+  displayBlack: 'Cabinet-Black',
   body: undefined as string | undefined,
 } as const
 
-/** No entry below 17. The scale has no smaller step by design. */
+/**
+ * No entry below 17 for anything a user reads. The scale has no smaller step
+ * by design: this audience works outdoors, often at arm's length, sometimes in
+ * gloves. Hierarchy is made with weight, colour and space instead of by
+ * shrinking text, which is the lazy way and the one that fails in sunlight.
+ *
+ * `micro` is the single exception and is not for prose. It is for tab-bar
+ * labels and axis ticks — glanceable, never read.
+ */
 export const fontSize = {
+  micro: 13,
   body: 17,
   bodyLarge: 19,
   title: 22,
