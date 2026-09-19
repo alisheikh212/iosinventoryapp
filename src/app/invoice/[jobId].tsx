@@ -20,7 +20,9 @@ import { generateInvoicePdf, shareInvoicePdf } from '@/invoice/generate'
 import type { TemplateId } from '@/invoice/templates'
 import { detectRegion } from '@/region/detect'
 import { Button } from '@/ui/Button'
-import { Card } from '@/ui/Card'
+import { ListGroup, ListRow } from '@/ui/List'
+import { StatusTag } from '@/ui/Status'
+import * as haptics from '@/ui/haptics'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
 import { makeStyles } from '@/ui/makeStyles'
@@ -115,8 +117,15 @@ export default function InvoiceScreen() {
     <Screen>
       {invoice ? (
         <>
+          {/* Number, status and total, in that reading order. The status sits
+              beside the number rather than at the bottom of a table of figures:
+              "has this been paid" is the question the screen is opened with,
+              and it was previously the last line of a four-row list. */}
           <View style={styles.hero}>
-            <Text style={styles.heroNumber}>{invoice.number}</Text>
+            <View style={styles.heroTop}>
+              <Text style={styles.heroNumber}>{invoice.number}</Text>
+              <StatusTag status={invoice.paidAt ? 'paid' : 'unpaid'} />
+            </View>
             <Text style={styles.heroTotal}>{money(invoice.totalMinor)}</Text>
             <Text style={styles.body}>
               {detail.customer?.name ?? 'No customer'}
@@ -124,14 +133,26 @@ export default function InvoiceScreen() {
             </Text>
           </View>
 
-          <Card style={styles.summaryBlock}>
-            <Row label="Subtotal" value={money(invoice.subtotalMinor)} />
-            {invoice.taxRateBps > 0 ? (
-              <Row label={invoice.taxLabel} value={money(invoice.taxMinor)} />
-            ) : null}
-            <Row label="Total" value={money(invoice.totalMinor)} strong />
-            <Row label="Status" value={invoice.paidAt ? 'Paid' : 'Unpaid'} />
-          </Card>
+          {/* Only shown when tax splits the figure in two. With no tax the
+              subtotal and the total are the same number printed twice, which
+              is a table that tells you nothing. */}
+          {invoice.taxRateBps > 0 ? (
+            <ListGroup>
+              <ListRow
+                first
+                title="Subtotal"
+                trailing={<Text style={styles.figure}>{money(invoice.subtotalMinor)}</Text>}
+              />
+              <ListRow
+                title={invoice.taxLabel}
+                trailing={<Text style={styles.figure}>{money(invoice.taxMinor)}</Text>}
+              />
+              <ListRow
+                title="Total"
+                trailing={<Text style={styles.figureStrong}>{money(invoice.totalMinor)}</Text>}
+              />
+            </ListGroup>
+          ) : null}
 
           {viewModel ? (
             <Section title="Design">
@@ -157,6 +178,7 @@ export default function InvoiceScreen() {
               variant="secondary"
               onPress={() => {
                 setInvoicePaid(invoice.id, !invoice.paidAt)
+                haptics.committed()
                 reload()
               }}
             />
@@ -240,16 +262,6 @@ function Screen({ children }: { children: React.ReactNode }) {
   )
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  const styles = useStyles()
-  return (
-    <View style={styles.row}>
-      <Text style={[styles.rowLabel, strong && styles.rowStrong]}>{label}</Text>
-      <Text style={[styles.rowValue, strong && styles.rowStrong]}>{value}</Text>
-    </View>
-  )
-}
-
 function describe(detail: JobWithRelations): string {
   const v = detail.vehicle
   if (!v) return ''
@@ -257,9 +269,22 @@ function describe(detail: JobWithRelations): string {
 }
 
 const useStyles = makeStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.xl, gap: spacing.lg },
 
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  figure: {
+    fontFamily: fontFamily.displayMedium,
+    fontSize: fontSize.bodyLarge,
+    color: colors.text,
+    ...tabularNumbers,
+  },
+  figureStrong: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.bodyLarge,
+    color: colors.text,
+    ...tabularNumbers,
+  },
   hero: { gap: spacing.xs, paddingVertical: spacing.lg },
   heroNumber: {
     fontFamily: fontFamily.displaySemi,
@@ -273,19 +298,6 @@ const useStyles = makeStyles((colors) => ({
   error: { fontSize: fontSize.body, color: colors.danger, lineHeight: 24 },
 
   summaryBlock: { gap: spacing.md },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  rowLabel: { fontSize: fontSize.body, color: colors.textMuted },
-  rowValue: {
-    fontFamily: fontFamily.displaySemi,
-    fontSize: fontSize.body,
-    color: colors.text,
-    ...tabularNumbers,
-  },
-  rowStrong: {
-    fontFamily: fontFamily.display,
-    fontSize: fontSize.bodyLarge,
-    color: colors.text,
-  },
 
   regionRow: { paddingTop: spacing.xs },
   actions: { gap: spacing.md, paddingTop: spacing.lg },

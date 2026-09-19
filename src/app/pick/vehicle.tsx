@@ -5,9 +5,9 @@ import { listJobsForVehicle, updateJob } from '@/db/repositories/jobRepo'
 import { describeVehicle, listVehiclesForCustomer } from '@/db/repositories/vehicleRepo'
 import { regionFor } from '@/region/regions'
 import { Button } from '@/ui/Button'
-import { Row } from '@/ui/Row'
+import { ListRow } from '@/ui/List'
 import { makeStyles } from '@/ui/makeStyles'
-import { fontSize, fontWeight, spacing } from '@/ui/tokens'
+import { fontFamily, fontSize, fontWeight, radius, spacing } from '@/ui/tokens'
 
 /** Pick which of a customer's vehicles this job is for. */
 export default function PickVehicleScreen() {
@@ -42,19 +42,30 @@ export default function PickVehicleScreen() {
           data={vehicles}
           keyExtractor={(vehicle) => vehicle.id}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const previous = previousJobCounts.get(item.id) ?? 0
             return (
-              <Row
-                title={describeVehicle(item) || 'Vehicle'}
-                subtitle={[
-                  item.plate ? `${region.plateLabel}: ${item.plate}` : null,
-                  previous > 0 ? `${previous} previous ${previous === 1 ? 'job' : 'jobs'}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                onPress={() => choose(item.id)}
-              />
+              <View
+                style={[
+                  styles.rowWrap,
+                  index === 0 && styles.rowFirst,
+                  index === vehicles.length - 1 && styles.rowLast,
+                ]}
+              >
+                <ListRow
+                  first={index === 0}
+                  title={describeVehicle(item) || 'Vehicle'}
+                  subtitle={item.plate ? `${region.plateLabel} ${item.plate}` : undefined}
+                  detail={
+                    previous > 0 ? (
+                      <Text style={styles.count}>
+                        {previous} previous {previous === 1 ? 'job' : 'jobs'}
+                      </Text>
+                    ) : undefined
+                  }
+                  onPress={() => choose(item.id)}
+                />
+              </View>
             )
           }}
           ListFooterComponent={
@@ -72,8 +83,12 @@ export default function PickVehicleScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.background },
-  list: { padding: spacing.lg, gap: spacing.sm },
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl },
+  rowWrap: { backgroundColor: colors.surface, overflow: 'hidden' },
+  rowFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+  count: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.body, color: colors.textMuted },
   footerButton: { marginTop: spacing.md },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   emptyTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.bold, color: colors.text },

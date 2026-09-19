@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { getBusiness } from '@/db/repositories/businessRepo'
@@ -8,9 +8,10 @@ import { describeVehicle, getVehicle } from '@/db/repositories/vehicleRepo'
 import type { Vehicle } from '@/db/schema'
 import { JobHistoryList } from '@/features/jobs/JobHistoryList'
 import { regionFor } from '@/region/regions'
+import { ListGroup, ListRow } from '@/ui/List'
 import { Section } from '@/ui/Section'
 import { makeStyles } from '@/ui/makeStyles'
-import { fontSize, fontWeight, spacing } from '@/ui/tokens'
+import { fontFamily, fontSize, fontWeight, spacing } from '@/ui/tokens'
 
 /**
  * Service history for one vehicle.
@@ -22,6 +23,7 @@ export default function VehicleScreen() {
   const styles = useStyles()
   const { id } = useLocalSearchParams<{ id: string }>()
   const navigation = useNavigation()
+  const router = useRouter()
 
   const [vehicle, setVehicle] = useState<Vehicle | null>(null)
   const [ownerName, setOwnerName] = useState<string | null>(null)
@@ -58,29 +60,50 @@ export default function VehicleScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {/* The plate leads, at the size the vehicle's own name would normally
+          take. On a screen about one car, the registration is the thing
+          being matched against a windscreen — everything else is context. */}
       <View style={styles.header}>
-        <Text style={styles.title}>{describeVehicle(vehicle) || 'Vehicle'}</Text>
-        <View style={styles.facts}>
-          {vehicle.plate ? (
-            <Text style={styles.fact}>
-              {region.plateLabel}: <Text style={styles.factValue}>{vehicle.plate}</Text>
-            </Text>
-          ) : null}
-          {lastMileage !== null ? (
-            <Text style={styles.fact}>
-              Last mileage:{' '}
-              <Text style={styles.factValue}>
-                {lastMileage.toLocaleString()} {region.distanceUnit}
-              </Text>
-            </Text>
-          ) : null}
-          {ownerName ? (
-            <Text style={styles.fact}>
-              Owner: <Text style={styles.factValue}>{ownerName}</Text>
-            </Text>
-          ) : null}
-        </View>
+        {vehicle.plate ? (
+          <>
+            <Text style={styles.plateLabel}>{region.plateLabel}</Text>
+            <Text style={styles.plate}>{vehicle.plate}</Text>
+          </>
+        ) : (
+          <Text style={styles.title}>{describeVehicle(vehicle) || 'Vehicle'}</Text>
+        )}
       </View>
+
+      <ListGroup>
+        <ListRow
+          first
+          title={describeVehicle(vehicle) || 'Vehicle'}
+          subtitle="Vehicle"
+          trailing={null}
+        />
+        {lastMileage !== null ? (
+          <ListRow
+            title={`${lastMileage.toLocaleString()} ${region.distanceUnit}`}
+            subtitle="Mileage at last visit"
+            trailing={null}
+          />
+        ) : null}
+        {ownerName ? (
+          <ListRow
+            title={ownerName}
+            subtitle="Owner"
+            onPress={
+              vehicle.customerId
+                ? () =>
+                    router.push({
+                      pathname: '/customer/[id]',
+                      params: { id: vehicle.customerId },
+                    })
+                : undefined
+            }
+          />
+        ) : null}
+      </ListGroup>
 
       <Section title="Service history">
         <JobHistoryList
@@ -88,6 +111,7 @@ export default function VehicleScreen() {
           currencyCode={currency}
           titleMode="work"
           emptyMessage="No work recorded on this vehicle yet."
+          onChanged={() => setJobs(listJobsForVehicle(id))}
         />
       </Section>
     </ScrollView>
@@ -95,10 +119,24 @@ export default function VehicleScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.canvas },
   content: { paddingBottom: spacing.xxxl },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
+  plateLabel: {
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.body,
+    color: colors.textMuted,
+    letterSpacing: 1.3,
+    textTransform: 'uppercase',
+  },
+  plate: {
+    fontFamily: fontFamily.displayBlack,
+    fontSize: fontSize.display,
+    color: colors.text,
+    letterSpacing: 1,
+    marginTop: 2,
+  },
   header: {
     marginHorizontal: spacing.xl,
     marginTop: spacing.xl,

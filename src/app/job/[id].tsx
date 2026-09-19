@@ -11,6 +11,7 @@ import { detectRegion } from '@/region/detect'
 import { regionFor } from '@/region/regions'
 import { Button } from '@/ui/Button'
 import { HoursField, MoneyField } from '@/ui/MoneyField'
+import { ListGroup, ListRow } from '@/ui/List'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
 import { useTheme } from '@/ui/ThemeProvider'
@@ -321,14 +322,34 @@ export default function JobScreen() {
           />
         </Section>
 
-        <View style={styles.summaryBlock}>
-          <SummaryRow label="Parts" value={money(totals.partsSubtotalMinor)} />
-          <SummaryRow label="Labour" value={money(totals.labourMinor)} />
-          <SummaryRow label="Subtotal" value={money(totals.subtotalMinor)} />
+        {/* The breakdown behind the running total in the header. A grouped
+            list rather than loose rows, so it reads as one statement of what
+            the customer is being charged and where it came from. */}
+        <ListGroup title="Breakdown">
+          <ListRow
+            first
+            title="Parts"
+            trailing={<Text style={styles.figure}>{money(totals.partsSubtotalMinor)}</Text>}
+          />
+          <ListRow
+            title="Labour"
+            trailing={<Text style={styles.figure}>{money(totals.labourMinor)}</Text>}
+          />
+          <ListRow
+            title="Subtotal"
+            trailing={<Text style={styles.figure}>{money(totals.subtotalMinor)}</Text>}
+          />
           {business?.taxEnabled ? (
-            <SummaryRow label={business.taxLabel} value={money(totals.taxMinor)} />
+            <ListRow
+              title={business.taxLabel}
+              trailing={<Text style={styles.figure}>{money(totals.taxMinor)}</Text>}
+            />
           ) : null}
-        </View>
+          <ListRow
+            title="Total"
+            trailing={<Text style={styles.figureStrong}>{money(totals.totalMinor)}</Text>}
+          />
+        </ListGroup>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -341,15 +362,6 @@ export default function JobScreen() {
         />
       </View>
     </SafeAreaView>
-  )
-}
-
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.summaryRow}>
-      <Text style={styles.summaryLabel}>{label}</Text>
-      <Text style={styles.summaryValue}>{value}</Text>
-    </View>
   )
 }
 
@@ -421,7 +433,16 @@ const styles = StyleSheet.create({
   removeGlyph: { fontSize: 28, lineHeight: 30 },
 
   summaryBlock: { gap: spacing.sm },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  figure: {
+    fontFamily: fontFamily.displayMedium,
+    fontSize: fontSize.bodyLarge,
+    ...tabularNumbers,
+  },
+  figureStrong: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.bodyLarge,
+    ...tabularNumbers,
+  },
   summaryLabel: { fontSize: fontSize.body },
   summaryValue: {
     fontFamily: fontFamily.displaySemi,

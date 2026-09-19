@@ -4,10 +4,10 @@ import { FlatList, Text, View } from 'react-native'
 import { listCustomerSummaries, type CustomerSummary } from '@/db/repositories/customerRepo'
 import { updateJob } from '@/db/repositories/jobRepo'
 import { listVehiclesForCustomer } from '@/db/repositories/vehicleRepo'
-import { Row } from '@/ui/Row'
+import { ListRow } from '@/ui/List'
 import { TextField } from '@/ui/TextField'
 import { makeStyles } from '@/ui/makeStyles'
-import { fontSize, fontWeight, spacing } from '@/ui/tokens'
+import { fontFamily, fontSize, fontWeight, radius, spacing } from '@/ui/tokens'
 
 /**
  * Pick a saved customer for a job. Selecting one also attaches their vehicle
@@ -62,18 +62,26 @@ export default function PickCustomerScreen() {
           keyExtractor={(row) => row.customer.id}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) => (
-            <Row
+          renderItem={({ item, index }) => (
+            <View
+              style={[
+                styles.rowWrap,
+                index === 0 && styles.rowFirst,
+                index === customers.length - 1 && styles.rowLast,
+              ]}
+            >
+            <ListRow
+              first={index === 0}
               title={item.customer.name}
-              subtitle={
-                item.leadVehicle
-                  ? item.vehicleCount === 1
-                    ? item.leadVehicle
-                    : `${item.leadVehicle} +${item.vehicleCount - 1} more`
-                  : item.customer.phone
+              subtitle={item.leadVehicle ?? item.customer.phone}
+              detail={
+                item.vehicleCount > 1 ? (
+                  <Text style={styles.count}>{item.vehicleCount} vehicles</Text>
+                ) : undefined
               }
               onPress={() => choose(item.customer.id)}
             />
+            </View>
           )}
         />
       )}
@@ -82,9 +90,13 @@ export default function PickCustomerScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.canvas },
   searchBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
-  list: { padding: spacing.lg, gap: spacing.sm },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl },
+  rowWrap: { backgroundColor: colors.surface, overflow: 'hidden' },
+  rowFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+  count: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.body, color: colors.textMuted },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   emptyTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.bold, color: colors.text },
   emptyBody: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
