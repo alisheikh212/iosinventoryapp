@@ -1,10 +1,4 @@
-import {
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-  Manrope_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/manrope'
+import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
@@ -41,17 +35,19 @@ export default function RootLayout() {
  * back until both the database and the typeface are ready.
  *
  * Waiting on the font matters more than it sounds. Without it the first frame
- * renders every heading in the system font and reflows when Manrope arrives,
+ * renders every heading in the system font and reflows when Cabinet arrives,
  * which is one of the most obvious "cheap app" tells there is.
  */
 function AppShell() {
   const { colors, isDark } = useTheme()
   const { success, error } = useDatabaseMigrations()
+  // Bundled rather than fetched: these ship inside the app, so there is no
+  // network on the launch path and no first-run flash of the system font.
   const [fontsReady] = useFonts({
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
-    Manrope_800ExtraBold,
+    'Cabinet-Medium': require('../../assets/fonts/CabinetGrotesk-Medium.ttf'),
+    'Cabinet-Bold': require('../../assets/fonts/CabinetGrotesk-Bold.ttf'),
+    'Cabinet-Extrabold': require('../../assets/fonts/CabinetGrotesk-Extrabold.ttf'),
+    'Cabinet-Black': require('../../assets/fonts/CabinetGrotesk-Black.ttf'),
   })
 
   // A migration failure is the one error that can cost a user their jobs, so it

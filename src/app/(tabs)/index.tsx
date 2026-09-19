@@ -22,6 +22,7 @@ import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/TextField'
 import { useTheme } from '@/ui/ThemeProvider'
+import { useTabBarInset } from '@/ui/useTabBarInset'
 import { Entrance, PressableScale, useCountUp } from '@/ui/motion'
 import { fontFamily, fontSize, spacing, tabularNumbers } from '@/ui/tokens'
 
@@ -43,6 +44,7 @@ const HEADER_TRAVEL = 90
 export default function HomeScreen() {
   const router = useRouter()
   const { colors } = useTheme()
+  const tabInset = useTabBarInset()
 
   const [jobs, setJobs] = useState<JobListRow[]>([])
   const [allJobs, setAllJobs] = useState<JobListRow[]>([])
@@ -175,28 +177,40 @@ export default function HomeScreen() {
 
         {allJobs.length === 0 ? (
           <Entrance>
-            <Card style={styles.empty}>
+            {/* Typography, not a container. An empty state has nothing to
+                group, so a card around it just draws a box around absence. */}
+            <View style={styles.empty}>
               <Text style={[styles.emptyTitle, { color: colors.text }]}>Your first job</Text>
               <Text style={[styles.emptyBody, { color: colors.textMuted }]}>
                 Start it at the vehicle. Add the work, the parts and the hours, then send
                 the invoice before you drive off.
               </Text>
-            </Card>
+            </View>
           </Entrance>
         ) : searching && jobs.length === 0 ? (
-          <Card style={styles.empty}>
+          <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>Nothing found</Text>
             <Text style={[styles.emptyBody, { color: colors.textMuted }]}>
               Nothing matches “{query.trim()}”. Try a customer name, a registration, an
               invoice number like INV-0001, or a date like 2026-08.
             </Text>
-          </Card>
+          </View>
         ) : (
-          <JobHistoryList jobs={jobs} currencyCode={currency} emptyMessage="" />
+          <JobHistoryList
+            jobs={jobs}
+            currencyCode={currency}
+            emptyMessage=""
+            onChanged={() => {
+              setAllJobs(listRecentJobs())
+              load(query)
+            }}
+          />
         )}
       </Animated.ScrollView>
 
-      <View style={[styles.footer, { backgroundColor: colors.canvas }]}>
+      <View
+        style={[styles.footer, { backgroundColor: colors.canvas, paddingBottom: tabInset }]}
+      >
         <Button label="+  New job" emphasis="cta" onPress={startJob} />
       </View>
     </SafeAreaView>
@@ -219,9 +233,9 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   figure: {
-    fontFamily: fontFamily.display,
+    fontFamily: fontFamily.displayBlack,
     fontSize: fontSize.hero,
-    letterSpacing: -1.5,
+    letterSpacing: -1.1,
     marginTop: spacing.xs,
     ...tabularNumbers,
   },
@@ -232,7 +246,7 @@ const styles = StyleSheet.create({
   dismiss: { minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   dismissText: { fontSize: fontSize.body },
 
-  empty: { gap: spacing.sm },
+  empty: { gap: spacing.sm, paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
   emptyTitle: { fontFamily: fontFamily.displayBold, fontSize: fontSize.title },
   emptyBody: { fontSize: fontSize.body, lineHeight: 24 },
 

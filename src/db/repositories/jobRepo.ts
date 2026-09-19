@@ -43,6 +43,8 @@ export type JobListRow = {
   /** "Oil change · Front brake pads" — what a mechanic actually recognises a job by. */
   workSummary: string | null
   invoiceNumber: string | null
+  /** Needed so a list row can mark the invoice paid without re-querying. */
+  invoiceId: string | null
   invoiceTotalMinor: number | null
   paidAt: string | null
 }
@@ -164,6 +166,7 @@ function selectJobRows(filter?: SQL, limit?: number): JobListRow[] {
       model: vehicle.model,
       plate: vehicle.plate,
       invoiceNumber: invoice.number,
+      invoiceId: invoice.id,
       invoiceTotalMinor: invoice.totalMinor,
       paidAt: invoice.paidAt,
     })
@@ -247,6 +250,7 @@ type RawListRow = {
   model: string | null
   plate: string | null
   invoiceNumber: string | null
+  invoiceId: string | null
   invoiceTotalMinor: number | null
   paidAt: string | null
 }
@@ -260,6 +264,7 @@ function toListRow(row: RawListRow, workItems: string[]): JobListRow {
     vehicleLabel: vehicleLabel({ make: row.make, model: row.model, plate: row.plate }),
     workSummary: workItems.length > 0 ? workItems.join(' · ') : null,
     invoiceNumber: row.invoiceNumber,
+    invoiceId: row.invoiceId,
     invoiceTotalMinor: row.invoiceTotalMinor,
     paidAt: row.paidAt,
   }

@@ -22,8 +22,9 @@ formality — keep them accurate when decisions change.
 ## Stack
 
 Expo SDK 57 · React Native 0.86 · React 19 · TypeScript · expo-router ·
-Reanimated 4 (motion) · Manrope via `@expo-google-fonts` (headings and every
-number; the system font carries body text) ·
+Reanimated 4 (motion) · Cabinet Grotesk, bundled in `assets/fonts` (headings
+and every number; the system font carries body text) · expo-blur ·
+expo-haptics ·
 expo-sqlite + Drizzle · expo-print (HTML → PDF) · react-native-webview
 (template preview) · expo-image-picker + expo-image-manipulator (logo) ·
 iOS 17 deployment target.
@@ -125,6 +126,22 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
    A stylesheet that needs colour uses `makeStyles((colors) => ({ … }))` from
    `src/ui/makeStyles.ts` rather than `StyleSheet.create`, so it rebuilds when
    the theme changes.
+
+   **Prefer a list to a card.** Reworked 2026-09-19: `Section` wrapped
+   everything in a card and `Row` gave every list item its own shadow, so a
+   two-field group and an entire earnings chart arrived with identical weight
+   and no screen had a hierarchy. `Section` now renders bare unless you pass
+   `carded`, and lists use `ListGroup`/`ListRow` from `src/ui/List.tsx` — one
+   surface, inset hairlines, no shadow per row. Reach for a card only when the
+   content is genuinely one object.
+
+   Status is `src/ui/Status.tsx` and nowhere else. Every state carries colour,
+   a word *and* a dot shape together, because colour alone fails for the ~8% of
+   men with a colour vision deficiency.
+
+   The tab bar floats over content on a translucent material, so every
+   scrolling tab screen must reserve `useTabBarInset()` at its bottom or its
+   last row hides behind the bar.
 
    Motion lives in `src/ui/motion.tsx`, runs on Reanimated's UI thread, and all
    of it yields to Reduce Motion. Nothing on the typing path animates.

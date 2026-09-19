@@ -15,6 +15,7 @@ import {
 import {
   bucketEnd,
   bucketStart,
+  spanLabel,
   stepBack,
   type Granularity,
   type RevenueBucket,
@@ -23,9 +24,15 @@ import { formatMoney } from '@/domain/money'
 import { RevenueChart } from '@/features/earnings/RevenueChart'
 import { vehicleLabelText } from '@/db/repositories/vehicleRepo'
 import { VehicleLine } from '@/features/jobs/VehicleLine'
+import { setInvoicePaid } from '@/db/repositories/invoiceRepo'
 import { Card } from '@/ui/Card'
+import { ListGroup, ListRow } from '@/ui/List'
+import { StatusText } from '@/ui/Status'
+import { SwipeRow } from '@/ui/SwipeRow'
+import * as haptics from '@/ui/haptics'
 import { Segmented } from '@/ui/Segmented'
 import { useTheme } from '@/ui/ThemeProvider'
+import { useTabBarInset } from '@/ui/useTabBarInset'
 import { Entrance, PressableScale, useCountUp } from '@/ui/motion'
 import { fontFamily, fontSize, radius, spacing, tabularNumbers } from '@/ui/tokens'
 
@@ -50,6 +57,7 @@ const PERIOD_OPTIONS = [
 export default function EarningsScreen() {
   const router = useRouter()
   const { colors } = useTheme()
+  const tabInset = useTabBarInset()
 
   const [granularity, setGranularity] = useState<Granularity>('month')
   // Which bar the screen is scoped to. Null means the whole window.
@@ -95,7 +103,28 @@ export default function EarningsScreen() {
   // different sets of invoices. The all-time total still has a home: the
   // Outstanding headline on the Jobs screen, and the list below.
   const shownOwed = useCountUp(totals?.outstandingMinor ?? 0)
+  const shownPaid = useCountUp(totals?.paidMinor ?? 0)
+  // The hero follows the selection: focus a bar and it becomes that period's
+  // billing, so the number and the chart never describe different things.
+  const shownBilled = useCountUp(
+    focusedBucket ? focusedBucket.invoicedMinor : (totals?.invoicedMinor ?? 0),
+  )
   const money = (minor: number) => formatMoney(minor, currency)
+
+  const reload = () => {
+    const now = new Date()
+    setOwed(outstandingInvoices(now))
+    const periods = PERIODS[granularity]
+    const all = revenueByPeriod(granularity, periods, now)
+    const focusedStart = focused === null ? null : (all[focused]?.start ?? null)
+    const from =
+      focusedStart ?? stepBack(bucketStart(now, granularity), granularity, periods - 1)
+    const to =
+      focusedStart === null ? bucketEnd(now, granularity) : stepBack(focusedStart, granularity, -1)
+    setBuckets(all)
+    setEntries(ledger(from, to))
+    setTotals(totalsBetween(from, to))
+  }
 
   const openInvoice = (jobId: string) =>
     router.push({ pathname: '/invoice/[jobId]', params: { jobId } })
@@ -104,7 +133,10 @@ export default function EarningsScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: tabInset + spacing.xl }]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.screenTitle, { color: colors.text }]}>Earnings</Text>
 
         {!hasAnything ? (
@@ -118,52 +150,87 @@ export default function EarningsScreen() {
         ) : (
           <>
             <Entrance>
-              <Card style={styles.block}>
+              <View style={styles.block}>
                 <Segmented
                   accessibilityLabel="Chart period"
                   options={PERIOD_OPTIONS}
                   selected={granularity}
-                  onSelect={setGranularity}
+                  onSelect={(next) => {
+                    haptics.selection()
+                    setFocused(null)
+                    setGranularity(next)
+                  }}
                 />
+
+                {/* The headline sits on the canvas, not inside a card. It is
+                    the most important thing on the screen, and a container
+                    around it only competed with the chart below. */}
+                <View style={styles.hero}>
+                  <Text style={[styles.heroLabel, { color: colors.textMuted }]}>
+                    {focusedBucket ? focusedBucket.label : 'Billed'}
+                  </Text>
+                  <Text
+                    style={[styles.heroValue, { color: colors.text }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {money(shownBilled)}
+                  </Text>
+                  <Text style={[styles.heroSub, { color: colors.textMuted }]}>
+                    {focusedBucket ? 'Tap the bar again to see every period' : spanLabel(buckets)}
+                  </Text>
+                </View>
 
                 <RevenueChart
                   buckets={buckets}
-                  currencyCode={currency}
                   granularity={granularity}
                   selected={focused}
                   onSelect={setFocused}
                 />
-              </Card>
+              </View>
             </Entrance>
 
             <Entrance index={1}>
-              <View style={styles.statRow}>
-                <Card style={styles.stat} level={1}>
+              {/* Two figures divided by a rule, not two cards. They are one
+                  comparison — paid against outstanding — and boxing them
+                  separately made them read as unrelated statistics. */}
+              <View style={[styles.split, { backgroundColor: colors.surface }]}>
+                <View style={styles.splitHalf}>
                   <Text style={[styles.statLabel, { color: colors.textMuted }]}>Paid</Text>
                   <Text style={[styles.statValue, { color: colors.success }]} numberOfLines={1}>
-                    {money(totals?.paidMinor ?? 0)}
+                    {money(shownPaid)}
                   </Text>
-                </Card>
-                <Card style={styles.stat} level={1}>
+                </View>
+                <View style={[styles.splitRule, { backgroundColor: colors.separator }]} />
+                <View style={styles.splitHalf}>
                   <Text style={[styles.statLabel, { color: colors.textMuted }]}>Still owed</Text>
                   <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
                     {money(shownOwed)}
                   </Text>
-                </Card>
+                </View>
               </View>
             </Entrance>
 
             {owed.length > 0 ? (
               <Entrance index={2}>
-                <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
-                    Who owes you
-                  </Text>
-                  <View style={styles.list}>
-                    {owed.map((invoice) => (
-                      <PressableScale
-                        key={invoice.id}
-                        accessibilityRole="button"
+                <ListGroup title="Who owes you">
+                  {owed.map((invoice, index) => (
+                    <SwipeRow
+                      key={invoice.id}
+                      right={{
+                        label: 'Mark paid',
+                        icon: 'checkmark-circle',
+                        background: colors.success,
+                        onAct: () => {
+                          setInvoicePaid(invoice.id, true)
+                          haptics.committed()
+                          reload()
+                        },
+                      }}
+                    >
+                      <ListRow
+                        first={index === 0}
+                        title={invoice.customerName ?? 'No customer'}
                         accessibilityLabel={[
                           invoice.customerName ?? 'No customer',
                           vehicleLabelText(invoice.vehicleLabel),
@@ -173,24 +240,26 @@ export default function EarningsScreen() {
                           .filter(Boolean)
                           .join(', ')}
                         onPress={() => openInvoice(invoice.jobId)}
-                        style={[styles.row, { backgroundColor: colors.surface }]}
-                      >
-                        <View style={styles.rowMain}>
-                          <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
-                            {invoice.customerName ?? 'No customer'}
+                        trailing={null}
+                        subtitle={
+                          <View>
+                            <VehicleLine
+                              {...(invoice.vehicleLabel ?? { name: null, plate: null })}
+                            />
+                            <Text style={[styles.rowSub, { color: colors.textMuted }]}>
+                              {invoice.number} · {ageLabel(invoice.daysOutstanding)}
+                            </Text>
+                          </View>
+                        }
+                        detail={
+                          <Text style={[styles.rowValue, { color: colors.text }]}>
+                            {money(invoice.totalMinor)}
                           </Text>
-                          <VehicleLine {...(invoice.vehicleLabel ?? { name: null, plate: null })} />
-                          <Text style={[styles.rowSub, { color: colors.textMuted }]}>
-                            {invoice.number} · {ageLabel(invoice.daysOutstanding)}
-                          </Text>
-                        </View>
-                        <Text style={[styles.rowValue, { color: colors.text }]}>
-                          {money(invoice.totalMinor)}
-                        </Text>
-                      </PressableScale>
-                    ))}
-                  </View>
-                </View>
+                        }
+                      />
+                    </SwipeRow>
+                  ))}
+                </ListGroup>
               </Entrance>
             ) : null}
 
@@ -204,66 +273,52 @@ export default function EarningsScreen() {
                     <PressableScale
                       accessibilityRole="button"
                       accessibilityLabel="Show every period again"
-                      onPress={() => setFocused(null)}
+                      onPress={() => {
+                        haptics.selection()
+                        setFocused(null)
+                      }}
                       style={styles.clear}
                     >
                       <Text style={[styles.clearText, { color: colors.accentText }]}>Show all</Text>
                     </PressableScale>
                   ) : null}
                 </View>
-                <Card padded={false}>
-                  {entries.length === 0 ? (
-                    <Text style={[styles.ledgerEmpty, { color: colors.textMuted }]}>
-                      No invoices in this period.
-                    </Text>
-                  ) : (
-                    entries.map((entry, index) => (
-                      <PressableScale
-                        key={entry.id}
-                        accessibilityRole="button"
-                        onPress={() => openInvoice(entry.jobId)}
-                        scaleTo={0.99}
-                        style={[
-                          styles.ledgerRow,
-                          index > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
-                        ]}
-                      >
-                        <View style={styles.ledgerMain}>
-                          <Text
-                            style={[styles.ledgerName, { color: colors.text }]}
-                            numberOfLines={1}
-                          >
-                            {entry.customerName ?? 'No customer'}
-                          </Text>
-                          <VehicleLine {...(entry.vehicleLabel ?? { name: null, plate: null })} />
-                          <Text style={[styles.ledgerMeta, { color: colors.textMuted }]}>
-                            {entry.number} · {shortDate(entry.issuedAt)}
-                          </Text>
-                        </View>
-                        <View style={styles.ledgerEnd}>
-                          <Text style={[styles.ledgerValue, { color: colors.text }]}>
-                            {money(entry.totalMinor)}
-                          </Text>
-                          {/* The word carries the state, not the colour. */}
-                          <Text
-                            style={[
-                              styles.ledgerState,
-                              { color: entry.paid ? colors.success : colors.textMuted },
-                            ]}
-                          >
-                            {entry.paid ? 'Paid' : 'Unpaid'}
-                          </Text>
-                        </View>
-                      </PressableScale>
-                    ))
-                  )}
-                </Card>
-                {totals && totals.invoiceCount > 0 ? (
-                  <Text style={[styles.ledgerTotal, { color: colors.textMuted }]}>
-                    {totals.invoiceCount} invoice{totals.invoiceCount === 1 ? '' : 's'} ·{' '}
-                    {money(totals.invoicedMinor)} billed
+
+                {entries.length === 0 ? (
+                  <Text style={[styles.ledgerEmpty, { color: colors.textMuted }]}>
+                    No invoices in this period.
                   </Text>
-                ) : null}
+                ) : (
+                  <ListGroup>
+                    {entries.map((entry, index) => (
+                      <ListRow
+                        key={entry.id}
+                        first={index === 0}
+                        title={entry.customerName ?? 'No customer'}
+                        onPress={() => openInvoice(entry.jobId)}
+                        trailing={null}
+                        subtitle={
+                          <View>
+                            <VehicleLine
+                              {...(entry.vehicleLabel ?? { name: null, plate: null })}
+                            />
+                            <Text style={[styles.rowSub, { color: colors.textMuted }]}>
+                              {entry.number} · {shortDate(entry.issuedAt)}
+                            </Text>
+                          </View>
+                        }
+                        detail={
+                          <>
+                            <Text style={[styles.rowValue, { color: colors.text }]}>
+                              {money(entry.totalMinor)}
+                            </Text>
+                            <StatusText status={entry.paid ? 'paid' : 'unpaid'} />
+                          </>
+                        }
+                      />
+                    ))}
+                  </ListGroup>
+                )}
               </View>
             </Entrance>
           </>
@@ -309,6 +364,30 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
     paddingTop: spacing.lg,
   },
+
+  hero: { gap: 2 },
+  heroLabel: {
+    fontFamily: fontFamily.displaySemi,
+    fontSize: fontSize.body,
+    letterSpacing: 1.3,
+    textTransform: 'uppercase',
+  },
+  heroValue: {
+    fontFamily: fontFamily.displayBlack,
+    fontSize: fontSize.hero,
+    letterSpacing: -1.1,
+    ...tabularNumbers,
+  },
+  heroSub: { fontSize: fontSize.body, marginTop: 2 },
+
+  split: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderRadius: radius.lg,
+    paddingVertical: spacing.lg,
+  },
+  splitHalf: { flex: 1, paddingHorizontal: spacing.lg, gap: spacing.xs },
+  splitRule: { width: StyleSheet.hairlineWidth },
 
   block: { gap: spacing.xl },
 
