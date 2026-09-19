@@ -9,15 +9,20 @@ import {
 } from '@/voice/sanitise'
 
 /**
- * The voice extractor is instructed never to return money or time. These tests
- * cover what happens when it does anyway — the case that would otherwise put a
- * misheard price on a real customer's invoice (docs/PRD.md §6).
+ * Since 2026-09-19 the extractor may propose labour hours and an hourly rate,
+ * which the app must confirm with the user before applying. These tests cover
+ * the two halves of what keeps that safe: a figure absurd enough to train
+ * someone to dismiss the dialog is dropped before they ever see it, and money
+ * or time inside a *work item* is still stripped — prose never passes through
+ * the confirmation step, so it must not carry numbers.
  */
 
 const base: ExtractResult = {
   customerName: 'John Smith',
   vehicle: { year: 2018, make: 'Ford', model: 'F-150', plate: 'ab18 xyz' },
   mileage: 86_500,
+  labourHours: null,
+  labourRate: null,
   workItems: ['Oil change'],
 }
 
@@ -28,6 +33,8 @@ describe('sanitise', () => {
       vehicle: { year: 2018, make: 'Ford', model: 'F-150', plate: 'AB18 XYZ' },
       mileage: 86_500,
       workItems: ['Oil change'],
+      labourHours: null,
+      labourRate: null,
     })
   })
 
@@ -166,5 +173,55 @@ describe('plausibleMileage', () => {
     expect(plausibleMileage(-1)).toBeNull()
     expect(plausibleMileage(9_000_000)).toBeNull()
     expect(plausibleMileage(1234.5)).toBeNull()
+  })
+})
+
+
+describe('labour figures — proposed, never applied', () => {
+  const withLabour = (labourHours: number | null, labourRate: number | null) =>
+    sanitise({ ...base, labourHours, labourRate })
+
+  it('passes through ordinary figures, decimals included', () => {
+    expect(withLabour(2.5, 75).labourHours).toBe(2.5)
+    expect(withLabour(2.5, 62.5).labourRate).toBe(62.5)
+  })
+
+  it('drops a figure too absurd to be worth showing', () => {
+    // A dialog that offers "830 hours" teaches people to dismiss it unread,
+    // which puts back the silence the dialog exists to remove.
+    expect(withLabour(830, 75).labourHours).toBeNull()
+    expect(withLabour(2, 99_999).labourRate).toBeNull()
+  })
+
+  it('drops zero and negatives rather than proposing them', () => {
+    expect(withLabour(0, 75).labourHours).toBeNull()
+    expect(withLabour(-2, 75).labourHours).toBeNull()
+    expect(withLabour(2, 0).labourRate).toBeNull()
+  })
+
+  it('drops a non-finite value a model might emit', () => {
+    expect(withLabour(Number.NaN, 75).labourHours).toBeNull()
+    expect(withLabour(2, Number.POSITIVE_INFINITY).labourRate).toBeNull()
+  })
+
+  it('keeps hours even when the rate is unusable, and the reverse', () => {
+    // Half a proposal is still worth confirming — the user types the other.
+    expect(withLabour(2.5, 0).labourHours).toBe(2.5)
+    expect(withLabour(0, 75).labourRate).toBe(75)
+  })
+
+  it('still strips a price or duration from the work text itself', () => {
+    // The figures are confirmed in a dialog; prose is not, so prose stays clean.
+    const result = sanitise({
+      ...base,
+      labourHours: 2.5,
+      labourRate: 75,
+      workItems: ['Replaced front pads for £89', 'Diagnostics took 2 hours'],
+    })
+
+    for (const item of result.workItems) {
+      expect(containsMoney(item)).toBe(false)
+      expect(containsDuration(item)).toBe(false)
+    }
   })
 })

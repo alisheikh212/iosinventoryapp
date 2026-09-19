@@ -72,11 +72,35 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
    function of them. `documentSnapshotJson` is nullable, and invoices issued
    before it existed fall back to the live job — that is the old behaviour, and
    the best available for a record that was never captured.
-7. **Voice never populates a monetary value or an hour count.** Enforced three
-   times over: no field in the schema, forbidden by the prompt, and stripped by
-   `src/voice/sanitise.ts` — which the seam applies to **both** the local and
-   remote paths. Speech recognition runs **on-device**; audio never reaches any
-   server.
+7. **Voice may propose labour hours and an hourly rate; it may never apply
+   them.** Changed 2026-09-19, after device testing: refusing numbers outright
+   removed most of the feature's value, and the owner was right that it did.
+   The hazard in "seventy-five misheard as seventy" was never the number — it
+   was the *silence*, a figure landing in a field nobody looked at.
+
+   So the invariant is now about review, not abstinence. `ConfirmLabour` is a
+   modal that cannot be dismissed by tapping outside, shows both figures
+   editable, and shows the resulting total live because that is where a
+   mistyped rate is actually noticed. It is the only path from a voice note to
+   money, and skipping it leaves the fields untouched rather than zeroed. The
+   figures go through the same `parseMoneyToMinor` / `parseHoursToCenti` as
+   typing, so voice has no numeric path of its own to get wrong.
+
+   Everything else stays refused. **No total, parts cost, deposit or discount
+   is ever extracted** — the app computes the total from the parts and labour
+   it holds, and a spoken total would silently disagree with the invoice. And a
+   price or duration is still stripped out of **work item text**, because prose
+   does not pass through the confirmation step.
+
+   Enforced in three places, as before: the schema names only those two
+   figures, the prompt forbids the rest, and `src/voice/sanitise.ts` bounds
+   them and strips work items — applied by the seam to **both** the local and
+   remote paths. The local parser returns null for both on purpose: spoken
+   numerals are what deterministic parsing gets wrong, and a wrong figure in a
+   confirmation dialog is worse than an empty one because it invites a tired
+   thumb to accept it.
+
+   Speech recognition runs **on-device**; audio never reaches any server.
 
    Extraction has two interchangeable implementations behind
    `src/voice/extract.ts`. Local parsing is the default (free, offline);

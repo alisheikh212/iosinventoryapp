@@ -102,6 +102,8 @@ export default function JobScreen() {
         <VoiceCapture
           actions={actions}
           regionCode={region.code}
+          currencyCode={currency}
+          decimalSeparator={region.decimalSeparator}
           transcript={detail.job.voiceTranscript}
         />
 

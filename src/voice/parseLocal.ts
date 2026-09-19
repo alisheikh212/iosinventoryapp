@@ -56,6 +56,12 @@ export function parseLocally(input: LocalParseInput): ExtractResult {
     customerName,
     vehicle,
     mileage,
+    // Deliberately null on this path. Spoken numerals ("two and a half at
+    // seventy five") are precisely what deterministic parsing gets wrong, and a
+    // wrong figure in a confirmation dialog is worse than an empty one: it
+    // invites a tired thumb to accept it.
+    labourHours: null,
+    labourRate: null,
     workItems: extractWorkItems(transcript, {
       customerName,
       make: vehicle.make,

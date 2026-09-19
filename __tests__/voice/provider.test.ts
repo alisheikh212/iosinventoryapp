@@ -87,10 +87,10 @@ describe('never trusting the provider', () => {
     expect(result.customerName).toBe('Dave Wilson')
   })
 
-  it('strips money and hours whatever the model sends', () => {
-    // The rule that voice never fills a price or an hour count is enforced
-    // here, for every provider, rather than trusted to a prompt. A cheaper
-    // model ignoring that instruction must not become a wrong bill.
+  it('keeps labour hours and rate, and discards every other figure', () => {
+    // Labour is proposed to the user for confirmation, so it survives. A total
+    // does not: the app computes the total from parts and labour it holds, and
+    // a spoken one would silently disagree with the invoice.
     const overreaching = JSON.stringify({
       customerName: 'Dave Wilson',
       vehicle: { year: null, make: null, model: null, plate: null },
@@ -99,12 +99,16 @@ describe('never trusting the provider', () => {
       labourHours: 2.5,
       labourRate: 75,
       totalPrice: 187.5,
+      partsCost: 89,
+      deposit: 50,
     })
 
     const result = parseResult('openrouter', overreaching) as Record<string, unknown>
-    expect(result.labourHours).toBeUndefined()
-    expect(result.labourRate).toBeUndefined()
+    expect(result.labourHours).toBe(2.5)
+    expect(result.labourRate).toBe(75)
     expect(result.totalPrice).toBeUndefined()
+    expect(result.partsCost).toBeUndefined()
+    expect(result.deposit).toBeUndefined()
   })
 
   it('throws on a response that is not JSON', () => {

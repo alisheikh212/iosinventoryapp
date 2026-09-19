@@ -24,6 +24,7 @@ export type ExtractRequest = {
 
 const nullableString = { anyOf: [{ type: 'string' }, { type: 'null' }] } as const
 const nullableInteger = { anyOf: [{ type: 'integer' }, { type: 'null' }] } as const
+const nullableNumber = { anyOf: [{ type: 'number' }, { type: 'null' }] } as const
 
 const RESULT_SCHEMA = {
   type: 'object',
@@ -42,8 +43,10 @@ const RESULT_SCHEMA = {
     },
     mileage: nullableInteger,
     workItems: { type: 'array', items: { type: 'string' } },
+    labourHours: nullableNumber,
+    labourRate: nullableNumber,
   },
-  required: ['customerName', 'vehicle', 'mileage', 'workItems'],
+  required: ['customerName', 'vehicle', 'mileage', 'workItems', 'labourHours', 'labourRate'],
   additionalProperties: false,
 } as const
 
@@ -62,7 +65,11 @@ const SYSTEM_PROMPT = `You convert a vehicle tradesperson's spoken job note into
 
 Extract only what was actually said. Leave a field null rather than guessing.
 
-Never extract money or time. Prices, hourly rates, labour hours, quantities and totals are entered by hand in the app, because a misheard number becomes a wrong bill. If the speaker mentions a price or a duration, ignore it — do not fold it into a work item description either.
+Labour hours and the hourly rate are the only figures you extract, into labourHours and labourRate. "Two and a half hours at seventy-five" is labourHours 2.5 and labourRate 75. "An hour and a half" is 1.5. "Ninety minutes" is 1.5. Leave either null when the speaker did not clearly say it — do not infer a rate from a total, and do not divide one number by another to reach it.
+
+Every other figure is ignored. A total charged, a parts cost, a deposit, a discount: none of them are extracted, because the app builds the total from the parts and labour it holds, and a spoken total would silently disagree with it. "Four hundred and twenty quid the lot, parts were two eighty" contributes nothing.
+
+Never put a price or a duration in a work item description either, including the hours and rate you did extract. Work items describe what was done, not what it cost.
 
 Work items are the jobs performed, one per item, written as a customer would want to read them on an invoice: sentence case, no leading bullet, no trailing full stop. Tidy filler and false starts, but never invent work that was not described.
 

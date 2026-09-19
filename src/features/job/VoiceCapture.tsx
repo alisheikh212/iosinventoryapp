@@ -17,6 +17,8 @@ import type { JobActions } from '@/features/job/useJob'
 import { messageForFailure, VoiceError } from '@/voice/client'
 import { extract } from '@/voice/extract'
 import { useVoiceCapture } from '@/voice/useVoiceCapture'
+import type { DecimalSeparator } from '@/domain/money'
+import { ConfirmLabour } from './ConfirmLabour'
 import { useTheme } from '@/ui/ThemeProvider'
 import { useReducedMotion } from '@/ui/motion'
 import { fontFamily, fontSize, PRIMARY_CTA_HEIGHT, radius, spacing, spring } from '@/ui/tokens'
@@ -32,14 +34,26 @@ import { fontFamily, fontSize, PRIMARY_CTA_HEIGHT, radius, spacing, spring } fro
 export function VoiceCapture({
   actions,
   regionCode,
+  currencyCode,
+  decimalSeparator,
   transcript,
 }: {
   actions: JobActions
   regionCode: string
+  currencyCode: string
+  decimalSeparator: DecimalSeparator
   transcript: string | null
 }) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // Labour figures wait here until the user has looked at them. Everything
+  // else from the extraction is applied immediately — a wrong customer name is
+  // visible on screen and costs nothing to fix, whereas a wrong rate becomes
+  // money and is the one thing worth interrupting someone for.
+  const [pendingLabour, setPendingLabour] = useState<{
+    hours: number | null
+    rate: number | null
+  } | null>(null)
 
   const handleTranscript = async (text: string) => {
     setNotice(null)
@@ -54,6 +68,11 @@ export function VoiceCapture({
         knownVehicles: vocabularyVehicles(),
       })
       actions.applyVoiceExtraction(outcome.result)
+
+      const { labourHours, labourRate } = outcome.result
+      if (labourHours !== null || labourRate !== null) {
+        setPendingLabour({ hours: labourHours, rate: labourRate })
+      }
     } catch (error) {
       // Only failures the user can act on reach here; everything else has
       // already degraded to local parsing inside extract().
@@ -141,6 +160,24 @@ export function VoiceCapture({
           <Text style={[styles.transcriptLabel, { color: colors.accentText }]}>Heard</Text>
           <Text style={[styles.transcript, { color: colors.text }]}>{transcript}</Text>
         </View>
+      ) : null}
+
+      {pendingLabour ? (
+        <ConfirmLabour
+          key={`${pendingLabour.hours}-${pendingLabour.rate}`}
+          heardHours={pendingLabour.hours}
+          heardRate={pendingLabour.rate}
+          currencyCode={currencyCode}
+          decimalSeparator={decimalSeparator}
+          onConfirm={({ hoursCenti, rateMinor }) => {
+            // Only what parsed. A blank or unreadable field leaves the existing
+            // value alone rather than writing a zero over it.
+            if (hoursCenti !== null) actions.setLabourHours(hoursCenti)
+            if (rateMinor !== null) actions.setLabourRate(rateMinor)
+            setPendingLabour(null)
+          }}
+          onSkip={() => setPendingLabour(null)}
+        />
       ) : null}
     </View>
   )

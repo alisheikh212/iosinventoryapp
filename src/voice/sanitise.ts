@@ -2,10 +2,22 @@
  * Content validation for voice extraction results.
  *
  * The JSON schema constrains the *shape* of the model's output; this constrains
- * the *content*. It is defence in depth for the one rule that matters most: a
- * model that ignored the no-numbers instruction must not be able to put a price
- * or an hour count into a work item, because that becomes a wrong bill
- * (docs/PRD.md §6).
+ * the *content*.
+ *
+ * **On money and hours.** Voice used to return neither, on the reasoning that a
+ * misheard "seventy-five" becomes a wrong bill. The real hazard in that story
+ * was never the number — it was the *silence*: a figure appearing in a field
+ * nobody looked at. Since 2026-09-19 the extractor may propose `labourHours`
+ * and `labourRate`, and the app must put them in front of the user for explicit
+ * confirmation before they touch the job. Proposed, never applied.
+ *
+ * Two guarantees still hold here, and both matter:
+ *
+ *   - A price or duration is still stripped out of **work item text**, so it
+ *     cannot smuggle itself onto the invoice as prose that bypasses review.
+ *   - Implausible figures are dropped rather than shown. A confirmation dialog
+ *     offering "830 hours" trains people to dismiss it without reading, which
+ *     would put the silence back.
  *
  * Pure — no SDK, no network, no platform APIs — so it is unit tested.
  */
@@ -20,9 +32,28 @@ export type ExtractResult = {
   }
   mileage: number | null
   workItems: string[]
+  /**
+   * Heard, not applied. Decimal hours as spoken ("two and a half" -> 2.5).
+   * The app must confirm these with the user before they reach the job.
+   */
+  labourHours: number | null
+  /** Heard, not applied. Per-hour amount in major units ("seventy five" -> 75). */
+  labourRate: number | null
 }
 
 const MAX_WORK_ITEMS = 25
+
+/**
+ * Bounds for a figure worth showing someone.
+ *
+ * A single job note describing more than a full day of labour is a
+ * transcription artefact far more often than it is a real job, and an hourly
+ * rate in the thousands is never a mobile mechanic's. Dropping these matters
+ * because the confirmation dialog only works while people read it — one
+ * absurd number teaches them to dismiss it on sight.
+ */
+const MAX_LABOUR_HOURS = 24
+const MAX_LABOUR_RATE = 1_000
 
 /**
  * Money written as a currency amount: "£145", "$89.00", "145 pounds", "12 quid".
@@ -59,7 +90,21 @@ export function sanitise(result: ExtractResult): ExtractResult {
       .map((item) => item.trim().replace(/\s{2,}/g, ' '))
       .filter((item) => item !== '')
       .slice(0, MAX_WORK_ITEMS),
+    labourHours: plausibleAmount(result.labourHours ?? null, MAX_LABOUR_HOURS),
+    labourRate: plausibleAmount(result.labourRate ?? null, MAX_LABOUR_RATE),
   }
+}
+
+/**
+ * A positive, finite figure within a sane ceiling, or null.
+ *
+ * Deliberately permits decimals, unlike the year and mileage checks: 2.5 hours
+ * and a rate of 62.50 are both ordinary. Zero is rejected because "zero hours"
+ * is never something a tradesperson means to bill.
+ */
+export function plausibleAmount(value: number | null, max: number): number | null {
+  if (value === null || typeof value !== 'number' || !Number.isFinite(value)) return null
+  return value > 0 && value <= max ? value : null
 }
 
 /**

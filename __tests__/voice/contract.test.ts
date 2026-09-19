@@ -1,5 +1,10 @@
 import { parseLocally } from '@/voice/parseLocal'
-import { sanitise, type ExtractResult } from '@/voice/sanitise'
+import {
+  containsDuration,
+  containsMoney,
+  sanitise,
+  type ExtractResult,
+} from '@/voice/sanitise'
 
 /**
  * The contract every extraction implementation must satisfy, whichever side of
@@ -35,7 +40,9 @@ const remoteLike: Extractor = () =>
     customerName: '  John Smith  ',
     vehicle: { year: 3050, make: 'Ford', model: 'F-150', plate: 'ab18 xyz' },
     mileage: -5,
-    workItems: ['Front brake pads for £89', 'Oil change took 2 hours', '   '],
+    labourHours: null,
+  labourRate: null,
+  workItems: ['Front brake pads for £89', 'Oil change took 2 hours', '   '],
   })
 
 const IMPLEMENTATIONS: Array<[string, Extractor]> = [
@@ -61,16 +68,28 @@ describe.each(IMPLEMENTATIONS)('extraction contract — %s', (_name, extract) =>
     expect(extract(input).workItems.join(' ')).not.toMatch(/\b\d+\s*(?:hours?|hrs?|minutes?)\b/i)
   })
 
-  it('returns no field for money or labour at all', () => {
-    // The shape itself must not grow a price or hours field — that is the
-    // structural half of the guarantee.
+  it('exposes labour only as the two fields the app knows to confirm', () => {
+    // The shape is the structural half of the guarantee. Labour may appear,
+    // but only as these two named fields — never as a total, a parts cost or
+    // anything else that could be written somewhere without review.
     const result = extract(input) as Record<string, unknown>
     expect(Object.keys(result).sort()).toEqual([
       'customerName',
+      'labourHours',
+      'labourRate',
       'mileage',
       'vehicle',
       'workItems',
     ])
+  })
+
+  it('never puts a price or a duration in a work item', () => {
+    // Unchanged and non-negotiable: a figure inside prose reaches the invoice
+    // without passing the confirmation dialog.
+    for (const item of extract(input).workItems) {
+      expect(containsMoney(item)).toBe(false)
+      expect(containsDuration(item)).toBe(false)
+    }
   })
 
   it('returns a plausible year or null, never a raw model value', () => {
