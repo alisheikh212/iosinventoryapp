@@ -98,12 +98,40 @@ export function revenueByPeriod(
 // -------------------------------------------------------------- outstanding
 
 /**
- * Unpaid invoices, longest outstanding first.
+ * How to order the unpaid pile.
  *
- * Ordered oldest-first rather than newest, because the useful question is "what
- * has been sitting the longest", not "what did I send yesterday".
+ * `oldest` stays the default because the useful question is usually "what has
+ * been sitting the longest", not "what did I send yesterday" — but chasing by
+ * value is a real strategy too, and one big invoice is often worth more
+ * attention than five small ones.
+ *
+ * There is deliberately no "by due date": the app has no due-date field. Terms
+ * are free text on the business, so nothing here knows when a given invoice is
+ * actually due, and inventing an order from the issue date while labelling it
+ * "due" would be a confident lie about money.
  */
-export function outstandingInvoices(now = new Date()): OutstandingInvoice[] {
+export type OutstandingSort = 'oldest' | 'newest' | 'highest' | 'lowest'
+
+const SORTS: Record<OutstandingSort, (a: OutstandingInvoice, b: OutstandingInvoice) => number> = {
+  oldest: (a, b) => a.issuedAt.localeCompare(b.issuedAt),
+  newest: (a, b) => b.issuedAt.localeCompare(a.issuedAt),
+  highest: (a, b) => b.totalMinor - a.totalMinor || a.issuedAt.localeCompare(b.issuedAt),
+  lowest: (a, b) => a.totalMinor - b.totalMinor || a.issuedAt.localeCompare(b.issuedAt),
+}
+
+/**
+ * Unpaid invoices, ordered as asked.
+ *
+ * Sorted in TypeScript rather than SQL because the set is one tradesperson's
+ * unpaid pile — tens of rows, not thousands — and a comparator is far easier
+ * to read and to tie-break than four ORDER BY branches. The amount sorts fall
+ * back to age, so two invoices for the same figure keep a stable, meaningful
+ * order rather than whatever SQLite happens to return.
+ */
+export function outstandingInvoices(
+  now = new Date(),
+  sort: OutstandingSort = 'oldest',
+): OutstandingInvoice[] {
   const rows = db
     .select({
       id: invoice.id,
@@ -124,11 +152,13 @@ export function outstandingInvoices(now = new Date()): OutstandingInvoice[] {
     .orderBy(asc(invoice.issuedAt))
     .all()
 
-  return rows.map(({ make, model, plate, ...row }) => ({
-    ...row,
-    vehicleLabel: vehicleLabel({ make, model, plate }),
-    daysOutstanding: daysBetween(new Date(row.issuedAt), now),
-  }))
+  return rows
+    .map(({ make, model, plate, ...row }) => ({
+      ...row,
+      vehicleLabel: vehicleLabel({ make, model, plate }),
+      daysOutstanding: daysBetween(new Date(row.issuedAt), now),
+    }))
+    .sort(SORTS[sort])
 }
 
 // ------------------------------------------------------------------ ledger

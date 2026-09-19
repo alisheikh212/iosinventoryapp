@@ -44,6 +44,7 @@ export default function JobScreen() {
   const [notesOpen, setNotesOpen] = useState(false)
   const [photosOpen, setPhotosOpen] = useState(false)
   const [signatureOpen, setSignatureOpen] = useState(false)
+  const [discountOpen, setDiscountOpen] = useState(false)
 
   // Above the early return below: hooks cannot run conditionally, and `totals`
   // is computed whether or not the job was found.
@@ -322,6 +323,30 @@ export default function JobScreen() {
           />
         </Section>
 
+        {/* Collapsed until wanted. Most jobs have no discount, and a field
+            sitting open invites a number into a form that did not need one. */}
+        <Section
+          title="Discount"
+          collapsible
+          expanded={discountOpen || detail.job.discountMinor > 0}
+          onToggle={() => setDiscountOpen(true)}
+          summary={
+            detail.job.discountMinor > 0 ? money(detail.job.discountMinor) : 'Knock something off'
+          }
+        >
+          <MoneyField
+            label="Amount off"
+            valueMinor={detail.job.discountMinor}
+            currencyCode={business?.currencyCode ?? 'GBP'}
+            decimalSeparator={region.decimalSeparator}
+            onCommitMinor={actions.setDiscount}
+          />
+          <Text style={[styles.hint, { color: colors.textMuted }]}>
+            Comes off before {business?.taxEnabled ? business.taxLabel : 'tax'}, and shows on
+            the invoice so the customer can see it.
+          </Text>
+        </Section>
+
         {/* The breakdown behind the running total in the header. A grouped
             list rather than loose rows, so it reads as one statement of what
             the customer is being charged and where it came from. */}
@@ -335,6 +360,16 @@ export default function JobScreen() {
             title="Labour"
             trailing={<Text style={styles.figure}>{money(totals.labourMinor)}</Text>}
           />
+          {totals.discountMinor > 0 ? (
+            <ListRow
+              title="Discount"
+              trailing={
+                <Text style={[styles.figure, { color: colors.success }]}>
+                  -{money(totals.discountMinor)}
+                </Text>
+              }
+            />
+          ) : null}
           <ListRow
             title="Subtotal"
             trailing={<Text style={styles.figure}>{money(totals.subtotalMinor)}</Text>}
@@ -433,6 +468,7 @@ const styles = StyleSheet.create({
   removeGlyph: { fontSize: 28, lineHeight: 30 },
 
   summaryBlock: { gap: spacing.sm },
+  hint: { fontSize: fontSize.body, lineHeight: 23 },
   figure: {
     fontFamily: fontFamily.displayMedium,
     fontSize: fontSize.bodyLarge,

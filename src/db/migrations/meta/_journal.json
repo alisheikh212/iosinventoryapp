@@ -29,6 +29,13 @@
       "when": 1789643435464,
       "tag": "0003_early_lester",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1789832591356,
+      "tag": "0004_fixed_starbolt",
+      "breakpoints": true
     }
   ]
 }

@@ -55,6 +55,11 @@ export function totalsBlock(vm: InvoiceViewModel, grandLabel = 'Total'): string 
   return `
   <section class="totals avoid-break">
     <table><tbody>
+      ${
+        vm.totals.discount
+          ? `<tr><td>Discount</td><td class="num">${escapeHtml(vm.totals.discount)}</td></tr>`
+          : ''
+      }
       <tr><td>Subtotal</td><td class="num">${escapeHtml(vm.totals.subtotal)}</td></tr>
       ${
         vm.totals.tax

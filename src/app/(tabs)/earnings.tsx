@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActionSheetIOS, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getBusiness } from '@/db/repositories/businessRepo'
 import {
@@ -11,6 +11,7 @@ import {
   type EarningsTotals,
   type LedgerEntry,
   type OutstandingInvoice,
+  type OutstandingSort,
 } from '@/db/repositories/earningsRepo'
 import {
   bucketEnd,
@@ -49,6 +50,40 @@ import { fontFamily, fontSize, radius, spacing, tabularNumbers } from '@/ui/toke
 
 const PERIODS: Record<Granularity, number> = { week: 8, month: 6 }
 
+/**
+ * Deliberately not "due date". The app has no due-date field — payment terms
+ * are free text on the business — so ordering by issue date and calling it
+ * "due" would be a confident lie about money. "Oldest first" is the true
+ * version of the same instinct.
+ */
+const SORT_LABELS: Record<OutstandingSort, string> = {
+  oldest: 'Oldest first',
+  newest: 'Newest first',
+  highest: 'Largest first',
+  lowest: 'Smallest first',
+}
+
+const SORT_ORDER: OutstandingSort[] = ['oldest', 'newest', 'highest', 'lowest']
+
+/** The system sheet, so it inherits dismissal, Dynamic Type and VoiceOver. */
+function chooseSort(current: OutstandingSort, onPick: (next: OutstandingSort) => void): void {
+  if (Platform.OS !== 'ios') return
+  ActionSheetIOS.showActionSheetWithOptions(
+    {
+      title: 'Sort unpaid invoices',
+      options: ['Cancel', ...SORT_ORDER.map((key) => SORT_LABELS[key])],
+      cancelButtonIndex: 0,
+    },
+    (index: number) => {
+      if (index === 0) return
+      const next = SORT_ORDER[index - 1]
+      if (!next || next === current) return
+      haptics.selection()
+      onPick(next)
+    },
+  )
+}
+
 const PERIOD_OPTIONS = [
   { value: 'week', label: 'Weekly' },
   { value: 'month', label: 'Monthly' },
@@ -62,6 +97,7 @@ export default function EarningsScreen() {
   const [granularity, setGranularity] = useState<Granularity>('month')
   // Which bar the screen is scoped to. Null means the whole window.
   const [focused, setFocused] = useState<number | null>(null)
+  const [owedSort, setOwedSort] = useState<OutstandingSort>('oldest')
   const [buckets, setBuckets] = useState<RevenueBucket[]>([])
   const [owed, setOwed] = useState<OutstandingInvoice[]>([])
   const [entries, setEntries] = useState<LedgerEntry[]>([])
@@ -87,13 +123,13 @@ export default function EarningsScreen() {
           : stepBack(focusedStart, granularity, -1)
 
       setBuckets(all)
-      setOwed(outstandingInvoices(now))
+      setOwed(outstandingInvoices(now, owedSort))
       setEntries(ledger(from, to))
       setTotals(totalsBetween(from, to))
 
       const business = getBusiness()
       if (business) setCurrency(business.currencyCode)
-    }, [granularity, focused]),
+    }, [granularity, focused, owedSort]),
   )
 
   const focusedBucket = focused === null ? null : (buckets[focused] ?? null)
@@ -113,7 +149,7 @@ export default function EarningsScreen() {
 
   const reload = () => {
     const now = new Date()
-    setOwed(outstandingInvoices(now))
+    setOwed(outstandingInvoices(now, owedSort))
     const periods = PERIODS[granularity]
     const all = revenueByPeriod(granularity, periods, now)
     const focusedStart = focused === null ? null : (all[focused]?.start ?? null)
@@ -213,7 +249,22 @@ export default function EarningsScreen() {
 
             {owed.length > 0 ? (
               <Entrance index={2}>
-                <ListGroup title="Who owes you">
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+                    Who owes you
+                  </Text>
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sorted by ${SORT_LABELS[owedSort]}. Change the order.`}
+                    onPress={() => chooseSort(owedSort, setOwedSort)}
+                    style={styles.clear}
+                  >
+                    <Text style={[styles.clearText, { color: colors.accentText }]}>
+                      {SORT_LABELS[owedSort]}
+                    </Text>
+                  </PressableScale>
+                </View>
+                <ListGroup>
                   {owed.map((invoice, index) => (
                     <SwipeRow
                       key={invoice.id}

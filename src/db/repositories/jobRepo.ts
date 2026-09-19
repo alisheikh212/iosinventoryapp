@@ -60,6 +60,7 @@ export function createDraftJob(defaultLabourRateMinor: number): Job {
     mileage: null,
     labourHoursCenti: 0,
     labourRateMinor: defaultLabourRateMinor,
+    discountMinor: 0,
     notes: null,
     voiceTranscript: null,
     occurredAt: timestamp,

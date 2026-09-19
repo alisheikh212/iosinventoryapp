@@ -139,6 +139,14 @@ export const job = sqliteTable(
     mileage: integer('mileage'),
     labourHoursCenti: integer('labour_hours_centi').notNull().default(0),
     labourRateMinor: integer('labour_rate_minor').notNull().default(0),
+    /**
+     * A flat amount off, in minor units. Zero on almost every job.
+     *
+     * Kept on the job rather than as a negative part line so it cannot be
+     * mistaken for work done, and so `calculateTotals` can apply it before
+     * tax — a discount reduces what tax is owed on.
+     */
+    discountMinor: integer('discount_minor').notNull().default(0),
     notes: text('notes'),
 
     /** Raw voice transcript, kept visible to the user so a mangled field can be understood. */

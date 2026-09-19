@@ -84,6 +84,8 @@ export type DocumentSnapshot = {
   parts: { description: string; quantityCenti: number; unitCostMinor: number }[]
   labourHoursCenti: number
   labourRateMinor: number
+  /** Nullable: invoices issued before discounts existed have none. */
+  discountMinor: number | null
   notes: string | null
 }
 
@@ -113,6 +115,7 @@ export function documentSnapshotOf(detail: JobWithRelations): DocumentSnapshot {
     })),
     labourHoursCenti: detail.job.labourHoursCenti,
     labourRateMinor: detail.job.labourRateMinor,
+    discountMinor: detail.job.discountMinor,
     notes: detail.job.notes,
   }
 }
@@ -141,6 +144,7 @@ export function finaliseJob(jobId: string, business: Business): Invoice {
     })),
     labourHoursCenti: detail.job.labourHoursCenti,
     labourRateMinor: detail.job.labourRateMinor,
+    discountMinor: detail.job.discountMinor,
     taxEnabled: business.taxEnabled,
     taxRateBps: business.taxRateBps,
   })

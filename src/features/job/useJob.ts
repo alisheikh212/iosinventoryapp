@@ -143,6 +143,16 @@ export function useJob(jobId: string) {
       reload()
     },
 
+    /**
+     * A flat amount off. Stored unclamped; `calculateTotals` is what keeps it
+     * from producing a negative invoice, so the rule lives in one place rather
+     * than being enforced again at every entry point.
+     */
+    setDiscount(minor: number) {
+      updateJob(jobId, { discountMinor: Math.max(0, minor) })
+      reload()
+    },
+
     setNotes(notes: string) {
       updateJob(jobId, { notes: notes.trim() || null })
       reload()

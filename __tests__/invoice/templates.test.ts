@@ -344,3 +344,31 @@ describe('the payment heading is styled like every other section heading', () =>
     })
   }
 })
+
+describe('a discount is visible to the customer', () => {
+  const discounted: InvoiceJobInput = { ...job, discountMinor: 2_000 }
+
+  for (const template of TEMPLATES) {
+    describe(template.name, () => {
+      it('prints the discount, and prints it as a deduction', () => {
+        // A discount the customer cannot see is a discount they will not
+        // thank you for — and an invoice whose lines do not add up.
+        const html = renderInvoiceHtml(
+          buildInvoiceViewModel(discounted, business, 'en-GB'),
+          template.id,
+        )
+
+        expect(html).toContain('Discount')
+        expect(html).toContain('-£20.00')
+      })
+
+      it('shows no discount line when there is none', () => {
+        const html = renderInvoiceHtml(
+          buildInvoiceViewModel(job, business, 'en-GB'),
+          template.id,
+        )
+        expect(html).not.toContain('Discount')
+      })
+    })
+  }
+})

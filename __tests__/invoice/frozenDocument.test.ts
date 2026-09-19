@@ -49,6 +49,7 @@ const billed: DocumentSnapshot = {
   ],
   labourHoursCenti: 250,
   labourRateMinor: 7_500,
+  discountMinor: null,
   notes: 'Nearside rear tyre close to the limit.',
 }
 

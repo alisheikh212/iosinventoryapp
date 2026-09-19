@@ -217,7 +217,12 @@ ${BASE_PRINT_CSS}
   <section class="totals avoid-break">
     <table>
       <tbody>
-        <tr><td>Subtotal</td><td class="num">${escapeHtml(vm.totals.subtotal)}</td></tr>
+        ${
+        vm.totals.discount
+          ? `<tr><td>Discount</td><td class="num">${escapeHtml(vm.totals.discount)}</td></tr>`
+          : ''
+      }
+      <tr><td>Subtotal</td><td class="num">${escapeHtml(vm.totals.subtotal)}</td></tr>
         ${vm.totals.tax ? `<tr>
           <td>${escapeHtml(vm.totals.tax.label)} (${escapeHtml(vm.totals.tax.rate)})</td>
           <td class="num">${escapeHtml(vm.totals.tax.amount)}</td>

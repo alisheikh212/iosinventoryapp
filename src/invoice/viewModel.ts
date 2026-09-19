@@ -44,6 +44,7 @@ export type InvoiceJobInput = {
   parts: (PartLine & { description: string })[]
   labourHoursCenti: number
   labourRateMinor: number
+  discountMinor?: number | null
   notes: string | null
   signatureSvgPath: string | null
   signedName: string | null
@@ -89,6 +90,8 @@ export type InvoiceViewModel = {
   totals: {
     partsSubtotal: string
     labour: string
+    /** Pre-formatted and already negative, or null when there was no discount. */
+    discount: string | null
     subtotal: string
     tax: { label: string; rate: string; amount: string } | null
     total: string
@@ -111,6 +114,7 @@ export function buildInvoiceViewModel(
     parts: job.parts,
     labourHoursCenti: job.labourHoursCenti,
     labourRateMinor: job.labourRateMinor,
+    discountMinor: job.discountMinor ?? 0,
     taxEnabled: business.taxEnabled,
     taxRateBps: business.taxRateBps,
   })
@@ -174,6 +178,9 @@ export function buildInvoiceViewModel(
     totals: {
       partsSubtotal: money(totals.partsSubtotalMinor),
       labour: money(totals.labourMinor),
+      // Null rather than "£0.00" so a template writes one `if` and an
+      // undiscounted invoice — which is nearly all of them — shows no line.
+      discount: totals.discountMinor > 0 ? `-${money(totals.discountMinor)}` : null,
       subtotal: money(totals.subtotalMinor),
       tax: business.taxEnabled
         ? {
