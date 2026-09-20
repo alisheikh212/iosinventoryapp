@@ -11,12 +11,17 @@ compatibility_flags = ["nodejs_compat"]
 #   OPENROUTER_API_KEY      one key, many models — the cheap option
 #   ANTHROPIC_API_KEY       Claude directly
 #
+#   VOICE_SHARED_SECRET     required before deploying. Unset means the
+#                           endpoint is open to anyone who finds the URL.
 #   REVENUECAT_SECRET_KEY   optional until the Apple Developer Program exists;
 #                           while unset the entitlement check allows everything,
 #                           which is fine locally and must not ship.
 
 [vars]
 DAILY_LIMIT = "200"
+# Per-IP cap. Higher than the device cap because a depot or a café can
+# legitimately share an address, but far below what an abuser would want.
+IP_DAILY_LIMIT = "500"
 
 # Optional. Leave both unset and the Worker uses whichever key is configured
 # with that provider's default model.

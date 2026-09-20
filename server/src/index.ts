@@ -1,4 +1,5 @@
 import { checkEntitlement, withinRateLimit } from './entitlement'
+import { callerIp, sharedSecretOk } from './gate'
 import { extractJob, type ExtractRequest } from './extract'
 import { providerFor, ProviderError, type ProviderEnv } from './providers'
 
@@ -13,11 +14,19 @@ import { providerFor, ProviderError, type ProviderEnv } from './providers'
 
 export type Env = ProviderEnv & {
   REVENUECAT_SECRET_KEY?: string
+  /** Shared secret the app must present. Unset means open — dev only. */
+  VOICE_SHARED_SECRET?: string
   VOICE_RATE_LIMIT?: KVNamespace
   DAILY_LIMIT?: string
+  IP_DAILY_LIMIT?: string
 }
 
 const DEFAULT_DAILY_LIMIT = 200
+/**
+ * Higher than the per-device cap because a household, a depot or a café can
+ * legitimately share one address, but far below what an abuser would want.
+ */
+const DEFAULT_IP_DAILY_LIMIT = 500
 const MAX_TRANSCRIPT_CHARS = 4000
 const MAX_HINTS = 100
 
@@ -29,6 +38,14 @@ export default {
     }
     if (request.method !== 'POST') {
       return cors(json({ error: 'method_not_allowed' }, 405))
+    }
+
+    // Checked before the body is even read: a request that cannot be from the
+    // app should cost as little as possible, and should not reveal whether its
+    // payload was well-formed. 404 rather than 401 so a scanner learns nothing
+    // about what lives here.
+    if (!sharedSecretOk(request, env.VOICE_SHARED_SECRET)) {
+      return cors(json({ error: 'not_found' }, 404))
     }
 
     let body: unknown
@@ -52,10 +69,13 @@ export default {
       )
     }
 
-    const limit = Number(env.DAILY_LIMIT ?? DEFAULT_DAILY_LIMIT)
-    if (!(await withinRateLimit(env.VOICE_RATE_LIMIT, parsed.deviceId, limit))) {
-      return cors(json({ error: 'rate_limited' }, 429))
-    }
+    const withinLimits = await withinRateLimit(
+      env.VOICE_RATE_LIMIT,
+      { deviceId: parsed.deviceId, ip: callerIp(request) },
+      Number(env.DAILY_LIMIT ?? DEFAULT_DAILY_LIMIT),
+      Number(env.IP_DAILY_LIMIT ?? DEFAULT_IP_DAILY_LIMIT),
+    )
+    if (!withinLimits) return cors(json({ error: 'rate_limited' }, 429))
 
     let provider
     try {

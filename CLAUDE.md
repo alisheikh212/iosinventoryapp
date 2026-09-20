@@ -115,7 +115,20 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
    and `sanitise()` live outside every provider, in `server/src/extract.ts`, so
    the model can be chosen on price without re-auditing rule 7 — a cheap model
    that volunteers a labour rate has it stripped like any other.
-8. **Entitlement checks fail open.** Never lock a paying user out of billing.
+8. **Entitlement checks fail open in the app, and closed on the Worker.**
+   Never lock a paying user out of billing — but the voice endpoint holds a
+   key that spends real money, so it refuses rather than guesses. Those do not
+   conflict: voice is an accelerator, and a user refused there falls back to
+   typing and still sends the invoice.
+
+   Be accurate about what the Worker's controls are worth, because three of
+   the four are weaker than they look. The shared secret ships inside the app
+   bundle and only filters opportunistic scanning; the per-device cap is keyed
+   on a client-supplied `deviceId` and resets if it is rotated; the per-IP cap
+   is a different axis but falls to a proxy pool; CORS stops nothing that is
+   not a browser. **The entitlement check is the real gate, and a spend cap on
+   the model key is the only limit that always holds.** See the table in
+   server/README.md before deploying.
 9. **Minimum 17pt text, minimum 56pt touch targets, 7:1 text contrast.**
    Tokens live in `src/ui/tokens.ts`; colour comes from `useTheme()` so the app
    follows the phone's light/dark setting. The look is "soft modern" — cards on

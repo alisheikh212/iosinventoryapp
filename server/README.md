@@ -45,6 +45,9 @@ npx wrangler secret put OPENROUTER_API_KEY
 # Option B — Claude directly.
 npx wrangler secret put ANTHROPIC_API_KEY
 
+# Required before deploying — see "Before you deploy" below.
+npx wrangler secret put VOICE_SHARED_SECRET
+
 npx wrangler secret put REVENUECAT_SECRET_KEY  # once the Apple account exists
 ```
 
@@ -75,9 +78,38 @@ Two rules the seam enforces regardless of which model you choose:
   the other key, which is how you end up paying frontier prices believing you
   had switched.
 
-> ⚠️ **While `REVENUECAT_SECRET_KEY` is unset the entitlement check allows every
-> request.** That is intentional for local development and must not be deployed
-> — an open endpoint in front of a paid API key will be found and abused.
+## Before you deploy
+
+Local development needs none of this — `wrangler dev` binds to your machine
+and nothing outside it can reach the Worker. Deploying puts a URL that spends
+money on the public internet, so work through this first.
+
+- [ ] **`VOICE_SHARED_SECRET` is set**, and `EXPO_PUBLIC_VOICE_API_KEY` in the
+      app's `.env` matches it. Without this the endpoint answers anyone.
+- [ ] **A spend cap is set on the model key**, at OpenRouter or Anthropic.
+      This is the only limit that cannot be argued with, and the only one that
+      still holds if everything below is wrong.
+- [ ] **The KV namespace exists and is bound**, or both rate limits are
+      silently no-ops — `withinRateLimit` returns true when there is no KV.
+- [ ] **You know that `REVENUECAT_SECRET_KEY` being unset means the
+      entitlement check allows everyone.** That is intentional for local work
+      and is the single biggest hole in a deployed Worker.
+
+### What each control is actually worth
+
+Being precise about this matters more than having four of them:
+
+| Control | Stops | Does not stop |
+|---|---|---|
+| Shared secret | Opportunistic scanning of an unknown URL | Anyone who unpacks the app bundle — it ships inside it |
+| Per-device cap | An honest app looping | Anyone at all: `deviceId` is generated on the phone and sent in the body, so rotating it resets the count |
+| Per-IP cap | One machine hammering it | A proxy pool, or a shared address being punished collectively |
+| Entitlement check | Everyone who is not a paying subscriber | Nothing — this is the real gate, and it is off until RevenueCat is wired |
+| Spend cap on the key | The bill, absolutely | The abuse itself |
+
+The honest summary: until the entitlement check is live, **the spend cap is
+your real protection** and everything else buys time. CORS is not on this list
+because CORS is enforced by browsers and ignored by `curl`.
 
 Rate-limit counter:
 

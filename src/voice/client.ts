@@ -26,6 +26,23 @@ export class VoiceError extends Error {
 
 const TIMEOUT_MS = 20_000
 
+/**
+ * A shared secret the Worker checks before doing anything that costs money.
+ *
+ * **This is not authentication, and it is `EXPO_PUBLIC_` for an honest
+ * reason:** anything the app can send, the app must contain, so this ships
+ * inside the bundle and can be recovered by anyone who unpacks it. Naming it
+ * `EXPO_PUBLIC_` keeps that fact visible at the call site rather than
+ * implying a secrecy it does not have.
+ *
+ * What it buys is a filter against opportunistic traffic — a scanner that
+ * finds the URL and POSTs to it — which is the realistic threat for an
+ * endpoint nobody has been told about. The real gate is the entitlement
+ * check, and this should be retired, or kept only as a speed bump, once that
+ * is live.
+ */
+const SHARED_KEY = process.env.EXPO_PUBLIC_VOICE_API_KEY
+
 export async function extractRemotely(input: {
   transcript: string
   deviceId: string
@@ -43,7 +60,12 @@ export async function extractRemotely(input: {
   try {
     response = await fetch(`${endpoint.replace(/\/$/, '')}/voice/extract`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        // Present only when configured, so a Worker without the secret set
+        // still works in development. See the note on the constant below.
+        ...(SHARED_KEY ? { 'x-getbill-key': SHARED_KEY } : {}),
+      },
       body: JSON.stringify(input),
       signal: controller.signal,
     })
