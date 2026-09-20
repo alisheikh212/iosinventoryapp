@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
 import { Alert, Image, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import { getBusiness, updateBusiness } from '@/db/repositories/businessRepo'
@@ -10,7 +10,9 @@ import { pickLogo } from '@/invoice/logo'
 import { sampleInvoiceViewModel } from '@/features/invoice/sampleViewModel'
 import { TemplatePicker } from '@/features/invoice/TemplatePicker'
 import { regionFor } from '@/region/regions'
+import { initialsOf } from '@/domain/initials'
 import { ListGroup, ListRow } from '@/ui/List'
+import { SettingsRow } from '@/ui/SettingsRow'
 import { Segmented } from '@/ui/Segmented'
 import * as haptics from '@/ui/haptics'
 import { Button } from '@/ui/Button'
@@ -33,6 +35,7 @@ const APPEARANCE_OPTIONS = [
 ] as const satisfies readonly { value: ThemeMode; label: string }[]
 
 export default function SettingsScreen() {
+  const router = useRouter()
   const { colors, mode, setMode } = useTheme()
   const tabInset = useTabBarInset()
   const [business, setBusiness] = useState<Business | null>(null)
@@ -179,6 +182,40 @@ export default function SettingsScreen() {
       style={[styles.screen, { backgroundColor: colors.canvas }]}
       contentContainerStyle={[styles.content, { paddingBottom: tabInset + spacing.xl }]}
     >
+      {/* Who this app belongs to, before anything you can change about it.
+          The reference opens on this and it is the right instinct: a settings
+          list with no owner at the top reads as a preferences pane rather
+          than as your business. */}
+      <View style={[styles.profile, { backgroundColor: colors.surface }]}>
+        <View style={[styles.profileAvatar, { backgroundColor: colors.fill }]}>
+          {business.logoUri ? (
+            <Image source={{ uri: business.logoUri }} style={styles.profileLogo} />
+          ) : (
+            <Text style={[styles.profileInitials, { color: colors.textMuted }]}>
+              {initialsOf(business.name || 'Your business')}
+            </Text>
+          )}
+        </View>
+        <View style={styles.profileText}>
+          <Text numberOfLines={1} style={[styles.profileName, { color: colors.text }]}>
+            {business.name || 'Your business'}
+          </Text>
+          <Text numberOfLines={1} style={[styles.profileMeta, { color: colors.textMuted }]}>
+            {[region.label, business.currencyCode].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      </View>
+
+      <ListGroup>
+        <SettingsRow
+          first
+          icon="notifications-outline"
+          label="Notifications"
+          tone="info"
+          onPress={() => router.push('/notifications')}
+        />
+      </ListGroup>
+
       <Section title="Logo">
         {business.logoUri ? (
           <View style={styles.logoFrame}>
@@ -429,6 +466,34 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  profile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+  },
+  profileAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  profileLogo: { width: '100%', height: '100%', resizeMode: 'cover' },
+  profileInitials: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: fontSize.bodyLarge,
+    letterSpacing: 0.3,
+  },
+  profileText: { flex: 1, gap: 1 },
+  profileName: {
+    fontFamily: fontFamily.display,
+    fontSize: fontSize.title,
+    letterSpacing: -0.4,
+  },
+  profileMeta: { fontSize: fontSize.body },
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
