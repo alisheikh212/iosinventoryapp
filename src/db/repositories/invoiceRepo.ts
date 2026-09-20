@@ -1,5 +1,6 @@
 import { and, count, eq, gte, isNull } from 'drizzle-orm'
 import { UserFacingError } from '@/errors'
+import { dueDateFor } from '@/domain/due'
 import { calculateTotals } from '@/domain/totals'
 import { db } from '../client'
 import { newId, nowIso } from '../ids'
@@ -150,11 +151,16 @@ export function finaliseJob(jobId: string, business: Business): Invoice {
   })
 
   const timestamp = nowIso()
+  // Frozen now, from the terms in force at this moment. Changing the terms
+  // later must not move a deadline the customer has already been given.
+  const due = dueDateFor(new Date(timestamp), business.paymentTermsDays)
+
   const row = {
     id: newId(),
     jobId,
     number: allocateInvoiceNumber(business),
     issuedAt: timestamp,
+    dueAt: due ? due.toISOString() : null,
 
     subtotalMinor: totals.subtotalMinor,
     taxMinor: totals.taxMinor,

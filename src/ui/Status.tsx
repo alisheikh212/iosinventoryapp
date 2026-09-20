@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native'
+import { isOverdue } from '@/domain/due'
 import { useTheme } from './ThemeProvider'
 import type { Palette } from './tokens'
 import { fontFamily, fontSize, radius, spacing } from './tokens'
@@ -64,10 +65,23 @@ export function StatusTag({ status }: { status: Status }) {
   )
 }
 
-/** Derives the status from what the database actually holds. */
-export function statusOf(invoiceNumber: string | null, paidAt: string | null): Status {
+/**
+ * Derives the status from what the database actually holds.
+ *
+ * `dueAt` is optional so callers that genuinely have no due date — a draft,
+ * or a list that does not select the column — cannot accidentally be told an
+ * invoice is fine when it is late. Absent means "no deadline was ever set",
+ * which is a real state, not a missing value.
+ */
+export function statusOf(
+  invoiceNumber: string | null,
+  paidAt: string | null,
+  dueAt: string | null = null,
+  now?: Date,
+): Status {
   if (invoiceNumber === null) return 'draft'
-  return paidAt ? 'paid' : 'unpaid'
+  if (paidAt) return 'paid'
+  return isOverdue(dueAt, paidAt, now) ? 'overdue' : 'unpaid'
 }
 
 const styles = StyleSheet.create({

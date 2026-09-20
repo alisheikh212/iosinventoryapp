@@ -63,7 +63,16 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
    `src/analytics/events.ts` is a closed union with no `track(name, props)`
    escape hatch. Tests cover all three. Adding an event means editing that
    union — which is the moment to ask whether it should exist.
-5. **Invoice numbers are allocated at finalise, never at draft.**
+5. **Invoice numbers are allocated at finalise, never at draft.** So is the
+   **due date** — it is a term the customer was given on paper, so it is
+   frozen from the payment terms in force at that moment. Never recompute it
+   from the current settings: shortening your terms would drag every old
+   invoice into being overdue against a deadline nobody was told about.
+   `paymentTermsDays` of 0 means no deadline and nothing is ever late, which
+   is a real choice and the default. All of it lives in `src/domain/due.ts`,
+   where the stored value is the first instant *after* the due day — so an
+   invoice is not late at 9am on the final day, and the printed date is the
+   day before the boundary.
 6. **Invoices snapshot the whole billed document** at finalise — business
    details, customer, vehicle, work, parts, labour and totals — and are never
    recomputed from live data. The row always froze its totals, but until

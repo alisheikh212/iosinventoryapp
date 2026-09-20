@@ -38,6 +38,8 @@ export type OutstandingInvoice = {
   vehicleLabel: VehicleLabel | null
   /** Whole days since it was issued. */
   daysOutstanding: number
+  /** Null when the invoice was issued with no payment terms set. */
+  dueAt: string | null
 }
 
 export type LedgerEntry = {
@@ -49,6 +51,7 @@ export type LedgerEntry = {
   totalMinor: number
   vehicleLabel: VehicleLabel | null
   paid: boolean
+  dueAt: string | null
 }
 
 export type EarningsTotals = {
@@ -105,14 +108,30 @@ export function revenueByPeriod(
  * value is a real strategy too, and one big invoice is often worth more
  * attention than five small ones.
  *
- * There is deliberately no "by due date": the app has no due-date field. Terms
- * are free text on the business, so nothing here knows when a given invoice is
- * actually due, and inventing an order from the issue date while labelling it
- * "due" would be a confident lie about money.
+ * `due` orders by the deadline the customer was actually given, which is the
+ * order you chase in. It became possible on 2026-09-20, when invoices started
+ * carrying a frozen due date; before that this deliberately offered no such
+ * option rather than dressing up the issue date as one.
  */
-export type OutstandingSort = 'oldest' | 'newest' | 'highest' | 'lowest'
+export type OutstandingSort = 'due' | 'dueLast' | 'oldest' | 'newest' | 'highest' | 'lowest'
+
+/**
+ * Invoices with no due date sort to the end of both due orders.
+ *
+ * They are not "due never" and they are not "due now" — the question does not
+ * apply to them. Parking them after everything with a real deadline keeps the
+ * top of the list meaningful, which is the only reason to sort by due date.
+ */
+function byDue(a: OutstandingInvoice, b: OutstandingInvoice, latestFirst: boolean): number {
+  if (a.dueAt === null && b.dueAt === null) return a.issuedAt.localeCompare(b.issuedAt)
+  if (a.dueAt === null) return 1
+  if (b.dueAt === null) return -1
+  return latestFirst ? b.dueAt.localeCompare(a.dueAt) : a.dueAt.localeCompare(b.dueAt)
+}
 
 const SORTS: Record<OutstandingSort, (a: OutstandingInvoice, b: OutstandingInvoice) => number> = {
+  due: (a, b) => byDue(a, b, false),
+  dueLast: (a, b) => byDue(a, b, true),
   oldest: (a, b) => a.issuedAt.localeCompare(b.issuedAt),
   newest: (a, b) => b.issuedAt.localeCompare(a.issuedAt),
   highest: (a, b) => b.totalMinor - a.totalMinor || a.issuedAt.localeCompare(b.issuedAt),
@@ -139,6 +158,7 @@ export function outstandingInvoices(
       number: invoice.number,
       issuedAt: invoice.issuedAt,
       totalMinor: invoice.totalMinor,
+      dueAt: invoice.dueAt,
       customerName: customer.name,
       make: vehicle.make,
       model: vehicle.model,
@@ -178,6 +198,7 @@ export function ledger(from: Date, to: Date): LedgerEntry[] {
       issuedAt: invoice.issuedAt,
       totalMinor: invoice.totalMinor,
       paidAt: invoice.paidAt,
+      dueAt: invoice.dueAt,
       customerName: customer.name,
       make: vehicle.make,
       model: vehicle.model,

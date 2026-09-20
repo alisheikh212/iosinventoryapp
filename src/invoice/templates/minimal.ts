@@ -144,7 +144,7 @@ ${BASE_PRINT_CSS}
   <div class="meta">
     <p class="doc-title">Invoice</p>
     <div class="doc-meta">
-      ${escapeHtml(vm.number)}<br>${escapeHtml(vm.issuedDate)}
+      ${escapeHtml(vm.number)}<br>${escapeHtml(vm.issuedDate)}${vm.dueDate ? `<br>Due ${escapeHtml(vm.dueDate)}` : ''}
     </div>
   </div>
 

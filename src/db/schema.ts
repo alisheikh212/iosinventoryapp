@@ -73,6 +73,19 @@ export const business = sqliteTable('business', {
   paymentBankDetails: text('payment_bank_details'),
   paymentLink: text('payment_link'),
   paymentTerms: text('payment_terms'),
+  /**
+   * How many days an invoice has to be paid, or 0 for no deadline.
+   *
+   * Separate from `paymentTerms`, which is the free-text sentence printed on
+   * the invoice. That sentence is for the customer to read; this number is
+   * what the app can actually compute an overdue status from, and the two are
+   * allowed to disagree because one is prose and the other is a rule.
+   *
+   * Zero by default, deliberately. Plenty of sole traders never set a
+   * deadline, and inventing one would start accusing their customers of being
+   * late against a promise nobody made.
+   */
+  paymentTermsDays: integer('payment_terms_days').notNull().default(0),
 
   defaultLabourRateMinor: integer('default_labour_rate_minor').notNull().default(0),
 
@@ -236,6 +249,17 @@ export const invoice = sqliteTable(
       .references(() => job.id),
     number: text('number').notNull(),
     issuedAt: text('issued_at').notNull(),
+    /**
+     * When payment falls due, frozen at finalise. Null when the trader had no
+     * payment terms set at the time.
+     *
+     * Stored rather than derived for the same reason the rest of the document
+     * is: it is a term the customer was given on paper. Recomputing it from
+     * the current settings would move a deadline that has already been
+     * communicated — shorten your terms and every old invoice would lurch
+     * into being overdue.
+     */
+    dueAt: text('due_at'),
 
     subtotalMinor: integer('subtotal_minor').notNull(),
     taxMinor: integer('tax_minor').notNull(),

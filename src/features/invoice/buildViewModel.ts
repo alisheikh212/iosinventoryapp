@@ -45,6 +45,7 @@ export function viewModelForInvoice(
     {
       number: invoice.number,
       issuedAt: new Date(invoice.issuedAt),
+      dueAt: invoice.dueAt ? new Date(invoice.dueAt) : null,
       customer: billed.customer,
       vehicle: billed.vehicle,
       mileage: billed.mileage,

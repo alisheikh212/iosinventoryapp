@@ -153,6 +153,7 @@ ${BASE_PRINT_CSS}
       <dl>
         <dt>Invoice no.</dt><dd>${escapeHtml(vm.number)}</dd>
         <dt>Date</dt><dd>${escapeHtml(vm.issuedDate)}</dd>
+        ${vm.dueDate ? `<dt>Payment due</dt><dd>${escapeHtml(vm.dueDate)}</dd>` : ''}
       </dl>
     </div>
   </header>

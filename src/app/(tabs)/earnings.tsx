@@ -28,7 +28,8 @@ import { VehicleLine } from '@/features/jobs/VehicleLine'
 import { setInvoicePaid } from '@/db/repositories/invoiceRepo'
 import { Card } from '@/ui/Card'
 import { ListGroup, ListRow } from '@/ui/List'
-import { StatusText } from '@/ui/Status'
+import { StatusText, statusOf } from '@/ui/Status'
+import { dueLabel, isOverdue } from '@/domain/due'
 import { SwipeRow } from '@/ui/SwipeRow'
 import * as haptics from '@/ui/haptics'
 import { Segmented } from '@/ui/Segmented'
@@ -50,33 +51,41 @@ import { fontFamily, fontSize, radius, spacing, tabularNumbers } from '@/ui/toke
 
 const PERIODS: Record<Granularity, number> = { week: 8, month: 6 }
 
-/**
- * Deliberately not "due date". The app has no due-date field — payment terms
- * are free text on the business — so ordering by issue date and calling it
- * "due" would be a confident lie about money. "Oldest first" is the true
- * version of the same instinct.
- */
 const SORT_LABELS: Record<OutstandingSort, string> = {
+  due: 'Due soonest',
+  dueLast: 'Due latest',
   oldest: 'Oldest first',
   newest: 'Newest first',
   highest: 'Largest first',
   lowest: 'Smallest first',
 }
 
-const SORT_ORDER: OutstandingSort[] = ['oldest', 'newest', 'highest', 'lowest']
+/**
+ * Due-date orders lead, because chasing by deadline is the point of the list.
+ * They are only offered once some invoice actually has a due date — with no
+ * payment terms set they would every one of them be a no-op, and a menu of
+ * options that do nothing teaches people to stop opening the menu.
+ */
+const SORT_ORDER: OutstandingSort[] = ['due', 'dueLast', 'oldest', 'newest', 'highest', 'lowest']
 
 /** The system sheet, so it inherits dismissal, Dynamic Type and VoiceOver. */
-function chooseSort(current: OutstandingSort, onPick: (next: OutstandingSort) => void): void {
+function chooseSort(
+  current: OutstandingSort,
+  onPick: (next: OutstandingSort) => void,
+  anyDueDates: boolean,
+): void {
   if (Platform.OS !== 'ios') return
+
+  const offered = anyDueDates ? SORT_ORDER : SORT_ORDER.filter((key) => !key.startsWith('due'))
   ActionSheetIOS.showActionSheetWithOptions(
     {
       title: 'Sort unpaid invoices',
-      options: ['Cancel', ...SORT_ORDER.map((key) => SORT_LABELS[key])],
+      options: ['Cancel', ...offered.map((key) => SORT_LABELS[key])],
       cancelButtonIndex: 0,
     },
     (index: number) => {
       if (index === 0) return
-      const next = SORT_ORDER[index - 1]
+      const next = offered[index - 1]
       if (!next || next === current) return
       haptics.selection()
       onPick(next)
@@ -256,7 +265,9 @@ export default function EarningsScreen() {
                   <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Sorted by ${SORT_LABELS[owedSort]}. Change the order.`}
-                    onPress={() => chooseSort(owedSort, setOwedSort)}
+                    onPress={() =>
+                      chooseSort(owedSort, setOwedSort, owed.some((row) => row.dueAt !== null))
+                    }
                     style={styles.clear}
                   >
                     <Text style={[styles.clearText, { color: colors.accentText }]}>
@@ -286,7 +297,7 @@ export default function EarningsScreen() {
                           invoice.customerName ?? 'No customer',
                           vehicleLabelText(invoice.vehicleLabel),
                           money(invoice.totalMinor),
-                          ageLabel(invoice.daysOutstanding),
+                          dueLabel(invoice.dueAt, null) ?? ageLabel(invoice.daysOutstanding),
                         ]
                           .filter(Boolean)
                           .join(', ')}
@@ -298,14 +309,21 @@ export default function EarningsScreen() {
                               {...(invoice.vehicleLabel ?? { name: null, plate: null })}
                             />
                             <Text style={[styles.rowSub, { color: colors.textMuted }]}>
-                              {invoice.number} · {ageLabel(invoice.daysOutstanding)}
+                              {invoice.number} ·{' '}
+                              {dueLabel(invoice.dueAt, null) ??
+                                ageLabel(invoice.daysOutstanding)}
                             </Text>
                           </View>
                         }
                         detail={
-                          <Text style={[styles.rowValue, { color: colors.text }]}>
-                            {money(invoice.totalMinor)}
-                          </Text>
+                          <>
+                            <Text style={[styles.rowValue, { color: colors.text }]}>
+                              {money(invoice.totalMinor)}
+                            </Text>
+                            {isOverdue(invoice.dueAt, null) ? (
+                              <StatusText status="overdue" />
+                            ) : null}
+                          </>
                         }
                       />
                     </SwipeRow>
@@ -363,7 +381,9 @@ export default function EarningsScreen() {
                             <Text style={[styles.rowValue, { color: colors.text }]}>
                               {money(entry.totalMinor)}
                             </Text>
-                            <StatusText status={entry.paid ? 'paid' : 'unpaid'} />
+                            <StatusText
+                              status={statusOf(entry.number, entry.paid ? 'x' : null, entry.dueAt)}
+                            />
                           </>
                         }
                       />

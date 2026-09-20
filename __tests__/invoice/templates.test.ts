@@ -372,3 +372,34 @@ describe('a discount is visible to the customer', () => {
     })
   }
 })
+
+describe('the due date reaches the customer', () => {
+  const withDue: InvoiceJobInput = {
+    ...job,
+    // The stored value is the first instant after the due day, as finalise
+    // writes it, so the printed date must be the 26th and not the 27th.
+    dueAt: new Date('2026-08-27T00:00:00'),
+  }
+
+  for (const template of TEMPLATES) {
+    describe(template.name, () => {
+      it('prints the last day to pay, not the boundary after it', () => {
+        // Off by one here tells the customer they have an extra day, which is
+        // the difference between chasing them fairly and chasing them early.
+        const html = renderInvoiceHtml(
+          buildInvoiceViewModel(withDue, business, 'en-GB'),
+          template.id,
+        )
+        expect(html).toContain('26 Aug 2026')
+      })
+
+      it('says nothing about a due date when there is none', () => {
+        const html = renderInvoiceHtml(
+          buildInvoiceViewModel(job, business, 'en-GB'),
+          template.id,
+        )
+        expect(html.toLowerCase()).not.toContain('due')
+      })
+    })
+  }
+})

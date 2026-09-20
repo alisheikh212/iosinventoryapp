@@ -164,6 +164,7 @@ ${BASE_PRINT_CSS}
       <p class="doc-title">Invoice</p>
       <p class="doc-number">${escapeHtml(vm.number)}</p>
       <p class="doc-date">${escapeHtml(vm.issuedDate)}</p>
+      ${vm.dueDate ? `<p class="doc-date">Due ${escapeHtml(vm.dueDate)}</p>` : ''}
     </div>
   </header>
 

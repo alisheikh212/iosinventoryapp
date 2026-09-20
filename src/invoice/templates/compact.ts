@@ -142,7 +142,7 @@ ${BASE_PRINT_CSS}
     </div>
     <div class="doc">
       <strong>${escapeHtml(vm.number)}</strong>
-      ${escapeHtml(vm.issuedDate)}
+      ${escapeHtml(vm.issuedDate)}${vm.dueDate ? ` &middot; due ${escapeHtml(vm.dueDate)}` : ''}
     </div>
   </header>
 

@@ -32,6 +32,8 @@ export type InvoiceBusiness = {
 export type InvoiceJobInput = {
   number: string
   issuedAt: Date
+  /** When payment falls due, or null when no terms were set at finalise. */
+  dueAt?: Date | null
   customer: { name: string; phone: string | null; email: string | null } | null
   vehicle: {
     year: number | null
@@ -57,6 +59,8 @@ export type InvoiceJobInput = {
 export type InvoiceViewModel = {
   number: string
   issuedDate: string
+  /** Formatted due date, or null when the invoice carries no deadline. */
+  dueDate: string | null
   /**
    * The issue date as `YYYY-MM-DD`, for the PDF filename.
    *
@@ -124,6 +128,10 @@ export function buildInvoiceViewModel(
   return {
     number: job.number,
     issuedDate: formatDate(job.issuedAt, locale),
+    // The stored instant is the first moment *after* the due day, so the date
+    // the customer should see is the day before it. Printing the boundary
+    // itself would tell them they have a day longer than they do.
+    dueDate: job.dueAt ? formatDate(new Date(job.dueAt.getTime() - 86_400_000), locale) : null,
     issuedIso: isoDate(job.issuedAt),
 
     business: {

@@ -347,6 +347,22 @@ export default function SettingsScreen() {
           onCommit={(value) => save({ paymentTerms: value.trim() || null })}
           multiline
         />
+        <TextField
+          label="Payment due after (days)"
+          value={business.paymentTermsDays > 0 ? String(business.paymentTermsDays) : ''}
+          onCommit={(value) => {
+            const days = Number.parseInt(value.replace(/[^0-9]/g, ''), 10)
+            save({ paymentTermsDays: Number.isFinite(days) ? Math.max(0, days) : 0 })
+          }}
+          keyboardType="number-pad"
+          placeholder="0"
+        />
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
+          Set a number of days and new invoices get a due date, printed on the invoice
+          and used to mark them overdue when they pass it. Leave it blank and nothing is
+          ever marked late — which is right if you do not chase on a deadline.
+          Changing it never moves the date on an invoice you have already sent.
+        </Text>
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           Printed at the bottom of every invoice. Bank details go on their own lines —
           account name, sort code, account number. A payment link can be PayPal, Monzo

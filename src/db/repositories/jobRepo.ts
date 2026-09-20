@@ -47,6 +47,8 @@ export type JobListRow = {
   invoiceId: string | null
   invoiceTotalMinor: number | null
   paidAt: string | null
+  /** Null for drafts and for invoices issued with no payment terms set. */
+  dueAt: string | null
 }
 
 export function createDraftJob(defaultLabourRateMinor: number): Job {
@@ -170,6 +172,7 @@ function selectJobRows(filter?: SQL, limit?: number): JobListRow[] {
       invoiceId: invoice.id,
       invoiceTotalMinor: invoice.totalMinor,
       paidAt: invoice.paidAt,
+      dueAt: invoice.dueAt,
     })
     .from(job)
     .leftJoin(customer, eq(customer.id, job.customerId))
@@ -254,6 +257,7 @@ type RawListRow = {
   invoiceId: string | null
   invoiceTotalMinor: number | null
   paidAt: string | null
+  dueAt: string | null
 }
 
 function toListRow(row: RawListRow, workItems: string[]): JobListRow {
@@ -268,6 +272,7 @@ function toListRow(row: RawListRow, workItems: string[]): JobListRow {
     invoiceId: row.invoiceId,
     invoiceTotalMinor: row.invoiceTotalMinor,
     paidAt: row.paidAt,
+    dueAt: row.dueAt,
   }
 }
 

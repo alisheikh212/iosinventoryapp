@@ -36,6 +36,13 @@
       "when": 1789832591356,
       "tag": "0004_fixed_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1789910004081,
+      "tag": "0005_legal_black_bolt",
+      "breakpoints": true
     }
   ]
 }

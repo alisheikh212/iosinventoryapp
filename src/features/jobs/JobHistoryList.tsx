@@ -91,8 +91,8 @@ export function JobHistoryList({
   return (
     <ListGroup>
       {jobs.map((row, index) => {
-        const status = statusOf(row.invoiceNumber, row.paidAt)
-        const settle = status === 'unpaid' || status === 'paid'
+        const status = statusOf(row.invoiceNumber, row.paidAt, row.dueAt)
+        const settle = status !== 'draft'
 
         return (
           <SwipeRow
