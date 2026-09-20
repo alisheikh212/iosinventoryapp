@@ -2,8 +2,11 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { SectionList, Text, View } from 'react-native'
 import { listCustomerSummaries, type CustomerSummary } from '@/db/repositories/customerRepo'
-import { ListRow } from '@/ui/List'
-import { TextField } from '@/ui/TextField'
+import { getBusiness } from '@/db/repositories/businessRepo'
+import { CustomerRow } from '@/ui/CustomerRow'
+import { SearchBar } from '@/ui/SearchBar'
+import { Segmented } from '@/ui/Segmented'
+import * as haptics from '@/ui/haptics'
 import { makeStyles } from '@/ui/makeStyles'
 import { useTabBarInset } from '@/ui/useTabBarInset'
 import { fontFamily, fontSize, fontWeight, radius, spacing } from '@/ui/tokens'
@@ -23,6 +26,15 @@ import { fontFamily, fontSize, fontWeight, radius, spacing } from '@/ui/tokens'
  * them; below that they are chrome around nothing.
  */
 const INDEX_APPEARS_AT = 12
+const FILTERS_APPEAR_AT = 8
+
+type Filter = 'all' | 'owes' | 'recent'
+
+const FILTER_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'owes', label: 'Owes' },
+  { value: 'recent', label: 'Recent' },
+] as const satisfies readonly { value: Filter; label: string }[]
 
 export default function CustomersScreen() {
   const styles = useStyles()
@@ -30,10 +42,25 @@ export default function CustomersScreen() {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
+  const [currency, setCurrency] = useState('GBP')
+  const [filter, setFilter] = useState<Filter>('all')
 
   const load = useCallback((text: string) => {
     setCustomers(listCustomerSummaries(text))
+    const business = getBusiness()
+    if (business) setCurrency(business.currencyCode)
   }, [])
+
+  // Filtering in memory: this is one tradesperson's customer list, and a
+  // predicate reads better than three query branches.
+  const shown =
+    filter === 'owes'
+      ? customers.filter((row) => row.outstandingMinor > 0)
+      : filter === 'recent'
+        ? [...customers]
+            .sort((a, b) => b.customer.updatedAt.localeCompare(a.customer.updatedAt))
+            .slice(0, 20)
+        : customers
 
   useFocusEffect(
     useCallback(() => {
@@ -44,19 +71,35 @@ export default function CustomersScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.searchBar}>
-        <TextField
+        <SearchBar
           value={query}
-          onChangeText={(text) => {
+          onChange={(text) => {
             setQuery(text)
             load(text)
           }}
-          onCommit={load}
+          onSubmit={load}
           placeholder="Search name, plate or vehicle"
-          autoCapitalize="none"
         />
       </View>
 
-      {customers.length === 0 ? (
+      {/* Only offered once the list is long enough that filtering beats
+          scrolling. On a short list the chips are three taps that each do
+          nothing visible. */}
+      {customers.length >= FILTERS_APPEAR_AT || filter !== 'all' ? (
+        <View style={styles.filters}>
+          <Segmented
+            accessibilityLabel="Filter customers"
+            options={FILTER_OPTIONS}
+            selected={filter}
+            onSelect={(next) => {
+              haptics.selection()
+              setFilter(next)
+            }}
+          />
+        </View>
+      ) : null}
+
+      {shown.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>
             {query.trim() === '' ? 'No customers yet' : 'Nothing found'}
@@ -69,7 +112,7 @@ export default function CustomersScreen() {
         </View>
       ) : (
         <SectionList
-          sections={groupByLetter(customers, customers.length >= INDEX_APPEARS_AT)}
+          sections={groupByLetter(shown, shown.length >= INDEX_APPEARS_AT)}
           keyExtractor={(row) => row.customer.id}
           contentContainerStyle={[styles.list, { paddingBottom: tabInset + spacing.lg }]}
           keyboardShouldPersistTaps="handled"
@@ -90,15 +133,13 @@ export default function CustomersScreen() {
                 index === section.data.length - 1 && styles.rowLast,
               ]}
             >
-              <ListRow
+              <CustomerRow
                 first={index === 0}
-                title={item.customer.name}
-                subtitle={vehicleSummary(item)}
-                detail={
-                  item.vehicleCount > 1 ? (
-                    <Text style={styles.count}>{item.vehicleCount} vehicles</Text>
-                  ) : undefined
-                }
+                name={item.customer.name}
+                vehicleName={item.leadVehicle}
+                plate={item.leadPlate}
+                outstandingMinor={item.outstandingMinor}
+                currencyCode={currency}
                 onPress={() =>
                   router.push({ pathname: '/customer/[id]', params: { id: item.customer.id } })
                 }
@@ -109,12 +150,6 @@ export default function CustomersScreen() {
       )}
     </View>
   )
-}
-
-function vehicleSummary({ leadVehicle }: CustomerSummary): string | null {
-  // The extra-vehicle count moved to the right-hand side as a figure, so the
-  // subtitle can stay one clean vehicle name rather than "+2 more" prose.
-  return leadVehicle ?? null
 }
 
 type Group = { title: string | null; data: CustomerSummary[] }
@@ -141,6 +176,7 @@ function groupByLetter(customers: CustomerSummary[], indexed: boolean): Group[] 
 
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
+  filters: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   searchBar: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,

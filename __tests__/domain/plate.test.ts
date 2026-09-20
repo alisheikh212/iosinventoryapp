@@ -1,3 +1,4 @@
+import { initialsOf } from '@/domain/initials'
 import { formatPlate, isLongPlate, normalisePlate } from '@/domain/plate'
 
 /**
@@ -46,5 +47,28 @@ describe('isLongPlate', () => {
 
   it('is false when there is no plate at all', () => {
     expect(isLongPlate(null)).toBe(false)
+  })
+})
+
+describe('initialsOf', () => {
+  it('takes the first and last word, not the first two letters', () => {
+    expect(initialsOf("Gary O'Neill")).toBe('GO')
+    expect(initialsOf('Priya Raghunathan')).toBe('PR')
+  })
+
+  it('skips middle names', () => {
+    expect(initialsOf('Ann Marie Casey')).toBe('AC')
+  })
+
+  it('handles a single name', () => {
+    expect(initialsOf('Marek')).toBe('M')
+  })
+
+  it('tolerates stray spacing', () => {
+    expect(initialsOf('  tom   fletcher ')).toBe('TF')
+  })
+
+  it('gives a dash rather than an empty circle', () => {
+    expect(initialsOf('   ')).toBe('—')
   })
 })

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, like, or } from 'drizzle-orm'
 import { findCustomerByName } from '../../domain/customerName'
 import { db } from '../client'
 import { newId, nowIso } from '../ids'
-import { customer, vehicle, type Customer } from '../schema'
+import { customer, invoice, job, vehicle, type Customer } from '../schema'
 
 /**
  * Customers and their vehicles. Search matches the plate as well as the name,
@@ -155,6 +155,10 @@ export type CustomerSummary = {
   vehicleCount: number
   /** Most recently updated vehicle, for the subtitle. */
   leadVehicle: string | null
+  /** That vehicle's plate, so the list can be scanned by car. */
+  leadPlate: string | null
+  /** Unpaid invoice total across all their jobs. Zero when they owe nothing. */
+  outstandingMinor: number
 }
 
 /**
@@ -182,6 +186,26 @@ export function listCustomerSummaries(query = ''): CustomerSummary[] {
     else byCustomer.set(row.customerId, [row])
   }
 
+  // One aggregate for every listed customer rather than a query per row.
+  const owed = new Map<string, number>()
+  const unpaid = db
+    .select({ customerId: job.customerId, totalMinor: invoice.totalMinor })
+    .from(invoice)
+    .innerJoin(job, eq(job.id, invoice.jobId))
+    .where(
+      and(
+        isNull(invoice.deletedAt),
+        isNull(invoice.paidAt),
+        inArray(job.customerId, ids),
+      ),
+    )
+    .all()
+
+  for (const row of unpaid) {
+    if (!row.customerId) continue
+    owed.set(row.customerId, (owed.get(row.customerId) ?? 0) + row.totalMinor)
+  }
+
   return matches.map((row) => {
     const owned = byCustomer.get(row.id) ?? []
     const lead = owned[0]
@@ -189,10 +213,10 @@ export function listCustomerSummaries(query = ''): CustomerSummary[] {
       customer: row,
       vehicleCount: owned.length,
       leadVehicle: lead
-        ? [lead.year?.toString(), lead.make, lead.model].filter(Boolean).join(' ') ||
-          lead.plate ||
-          null
+        ? [lead.year?.toString(), lead.make, lead.model].filter(Boolean).join(' ') || null
         : null,
+      leadPlate: lead?.plate ?? null,
+      outstandingMinor: owed.get(row.id) ?? 0,
     }
   })
 }

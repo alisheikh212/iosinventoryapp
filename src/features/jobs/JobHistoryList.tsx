@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router'
-import { ActionSheetIOS, Platform, StyleSheet, Text } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import type { JobListRow } from '@/db/repositories/jobRepo'
 import { setInvoicePaid } from '@/db/repositories/invoiceRepo'
 import { ListGroup } from '@/ui/List'
 import { statusOf } from '@/ui/StatusBadge'
+import { showQuickActions } from '@/ui/QuickActionSheet'
 import { SwipeRow } from '@/ui/SwipeRow'
 import { useTheme } from '@/ui/ThemeProvider'
 import * as haptics from '@/ui/haptics'
@@ -64,25 +65,17 @@ export function JobHistoryList({
   }
 
   const showMenu = (row: JobListRow) => {
-    // ActionSheetIOS rather than a bespoke sheet: it inherits the system's
-    // blur, dismiss behaviour, Dynamic Type and VoiceOver ordering for free,
-    // and a hand-rolled one gets all four subtly wrong.
-    if (Platform.OS !== 'ios' || !row.invoiceId) return
-
+    if (!row.invoiceId) return
     const paid = row.paidAt !== null
-    const options = ['Cancel', 'Open', paid ? 'Mark as unpaid' : 'Mark as paid']
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex: 0,
-        title: row.customerName ?? 'Job',
-        message: row.invoiceNumber ?? undefined,
-      },
-      (index) => {
-        if (index === 1) open(row)
-        if (index === 2) togglePaid(row)
-      },
-    )
+
+    showQuickActions({
+      title: row.customerName ?? 'Job',
+      message: row.invoiceNumber ?? undefined,
+      actions: [
+        { label: 'Open', onAct: () => open(row) },
+        { label: paid ? 'Mark as unpaid' : 'Mark as paid', onAct: () => togglePaid(row) },
+      ],
+    })
   }
 
   return (
