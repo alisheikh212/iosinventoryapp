@@ -21,7 +21,7 @@ import type { TemplateId } from '@/invoice/templates'
 import { detectRegion } from '@/region/detect'
 import { Button } from '@/ui/Button'
 import { ListGroup, ListRow } from '@/ui/List'
-import { StatusTag } from '@/ui/Status'
+import { StatusBadge } from '@/ui/StatusBadge'
 import * as haptics from '@/ui/haptics'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
@@ -124,7 +124,7 @@ export default function InvoiceScreen() {
           <View style={styles.hero}>
             <View style={styles.heroTop}>
               <Text style={styles.heroNumber}>{invoice.number}</Text>
-              <StatusTag status={invoice.paidAt ? 'paid' : 'unpaid'} />
+              <StatusBadge status={invoice.paidAt ? 'paid' : 'unpaid'} />
             </View>
             <Text style={styles.heroTotal}>{money(invoice.totalMinor)}</Text>
             <Text style={styles.body}>

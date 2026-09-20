@@ -88,6 +88,18 @@ export type Palette = {
   voiceTint: string
 
   /**
+   * The registration plate chip.
+   *
+   * Not part of the theme in the usual sense: a number plate is yellow with
+   * black text in the real world, and it reads as a plate *because* of that.
+   * These stay the same in light and dark, which is the point — the chip is
+   * an object borrowed from outside the app, not a surface inside it.
+   */
+  plate: string
+  plateInk: string
+  plateEdge: string
+
+  /**
    * Informational blue — drafts, and anything that is "in progress" rather
    * than good or bad. Added 2026-09-19: the app had only orange plus
    * green/red, so a draft had to borrow a status colour that implied a
@@ -146,6 +158,10 @@ export const lightPalette: Palette = {
 
   voiceTint: orange[50],
 
+  plate: '#F5C518',
+  plateInk: '#141208',
+  plateEdge: '#D4A90F',
+
   info: '#1D4ED8',
   infoSoft: '#E8EFFD',
   data: '#5B4BC4',
@@ -157,20 +173,23 @@ export const lightPalette: Palette = {
 }
 
 export const darkPalette: Palette = {
-  canvas: '#0E1116',
-  background: '#171B22',
-  surface: '#171B22',
-  surfaceSunken: '#1F242D',
-  fill: '#1F242D',
-  border: '#2A303B',
-  borderStrong: '#3D4553',
-  chartTrack: '#586373',
+  // Near-black and neutral. The previous values leaned blue, which read as a
+  // generic dark theme; a workshop-facing app wants charcoal, and it makes
+  // the plate yellow and the orange CTA carry far more weight.
+  canvas: '#0A0A0C',
+  background: '#151517',
+  surface: '#151517',
+  surfaceSunken: '#1C1C20',
+  fill: '#1C1C20',
+  border: '#26262B',
+  borderStrong: '#3A3A41',
+  chartTrack: '#4A4A52',
 
-  /** 15.8:1 on surface. */
-  text: '#F2F5F9',
-  /** 7.6:1 on surface. */
-  textMuted: '#A3ADBE',
-  textInverse: '#0E1116',
+  /** 16.3:1 on surface. */
+  text: '#F4F4F5',
+  /** 7.3:1 on surface. */
+  textMuted: '#A1A1AA',
+  textInverse: '#0A0A0C',
 
   /** Inverted: on dark, the "quiet, heavy" action is a light one. */
   primary: '#F2F5F9',
@@ -192,12 +211,16 @@ export const darkPalette: Palette = {
 
   voiceTint: '#2A1A10',
 
+  plate: '#F5C518',
+  plateInk: '#141208',
+  plateEdge: '#A8850C',
+
   info: '#7DA2FF',
   infoSoft: '#141B2C',
   data: '#A599F5',
   dataSoft: '#1B1830',
   warningSoft: '#2A2113',
-  separator: '#222834',
+  separator: '#232328',
 
   shadow: '#000000',
 }

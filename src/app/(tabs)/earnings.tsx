@@ -28,7 +28,7 @@ import { VehicleLine } from '@/features/jobs/VehicleLine'
 import { setInvoicePaid } from '@/db/repositories/invoiceRepo'
 import { Card } from '@/ui/Card'
 import { ListGroup, ListRow } from '@/ui/List'
-import { StatusText, statusOf } from '@/ui/Status'
+import { StatusBadge, statusOf } from '@/ui/StatusBadge'
 import { dueLabel, isOverdue } from '@/domain/due'
 import { SwipeRow } from '@/ui/SwipeRow'
 import * as haptics from '@/ui/haptics'
@@ -321,7 +321,7 @@ export default function EarningsScreen() {
                               {money(invoice.totalMinor)}
                             </Text>
                             {isOverdue(invoice.dueAt, null) ? (
-                              <StatusText status="overdue" />
+                              <StatusBadge tone="subtle" status="overdue" />
                             ) : null}
                           </>
                         }
@@ -381,7 +381,8 @@ export default function EarningsScreen() {
                             <Text style={[styles.rowValue, { color: colors.text }]}>
                               {money(entry.totalMinor)}
                             </Text>
-                            <StatusText
+                            <StatusBadge
+                              tone="subtle"
                               status={statusOf(entry.number, entry.paid ? 'x' : null, entry.dueAt)}
                             />
                           </>

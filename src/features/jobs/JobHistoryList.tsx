@@ -1,15 +1,14 @@
 import { useRouter } from 'expo-router'
-import { ActionSheetIOS, Platform, StyleSheet, Text, View } from 'react-native'
+import { ActionSheetIOS, Platform, StyleSheet, Text } from 'react-native'
 import type { JobListRow } from '@/db/repositories/jobRepo'
 import { setInvoicePaid } from '@/db/repositories/invoiceRepo'
-import { formatMoney } from '@/domain/money'
-import { ListGroup, ListRow } from '@/ui/List'
-import { StatusText, statusOf } from '@/ui/Status'
+import { ListGroup } from '@/ui/List'
+import { statusOf } from '@/ui/StatusBadge'
 import { SwipeRow } from '@/ui/SwipeRow'
 import { useTheme } from '@/ui/ThemeProvider'
 import * as haptics from '@/ui/haptics'
 import { fontFamily, fontSize, spacing, tabularNumbers } from '@/ui/tokens'
-import { VehicleLine } from './VehicleLine'
+import { JobRow } from './JobRow'
 
 /**
  * Job history, shared by Home, customer detail and vehicle service history.
@@ -29,21 +28,19 @@ import { VehicleLine } from './VehicleLine'
  * rest without cluttering the row with buttons.
  */
 
-type TitleMode = 'customer' | 'vehicle' | 'work'
-
 export function JobHistoryList({
   jobs,
   currencyCode,
   emptyMessage,
-  titleMode = 'customer',
   onChanged,
+  variant = 'list',
 }: {
   jobs: JobListRow[]
   currencyCode: string
   emptyMessage: string
-  titleMode?: TitleMode
   /** Called after a swipe or menu action changes data, so the screen reloads. */
   onChanged?: () => void
+  variant?: 'list' | 'dashboard'
 }) {
   const router = useRouter()
   const { colors } = useTheme()
@@ -109,60 +106,19 @@ export function JobHistoryList({
                 : null
             }
           >
-            <ListRow
+            <JobRow
+              job={row}
+              currencyCode={currencyCode}
+              variant={variant}
               first={index === 0}
-              title={titleFor(row, titleMode)}
-              accessibilityLabel={[
-                titleFor(row, titleMode),
-                subtitleFor(row, titleMode),
-                row.invoiceTotalMinor === null
-                  ? undefined
-                  : formatMoney(row.invoiceTotalMinor, currencyCode),
-                status,
-              ]
-                .filter(Boolean)
-                .join(', ')}
               onPress={() => open(row)}
               onLongPress={() => showMenu(row)}
-              trailing={null}
-              subtitle={
-                <View style={styles.lines}>
-                  {titleMode === 'vehicle' ? null : (
-                    <VehicleLine {...(row.vehicleLabel ?? { name: null, plate: null })} />
-                  )}
-                  <Text numberOfLines={1} style={[styles.meta, { color: colors.textMuted }]}>
-                    {subtitleFor(row, titleMode)}
-                  </Text>
-                </View>
-              }
-              detail={
-                <>
-                  <Text style={[styles.amount, { color: colors.text }]}>
-                    {row.invoiceTotalMinor === null
-                      ? '—'
-                      : formatMoney(row.invoiceTotalMinor, currencyCode)}
-                  </Text>
-                  <StatusText status={status} />
-                </>
-              }
             />
           </SwipeRow>
         )
       })}
     </ListGroup>
   )
-}
-
-function titleFor(row: JobListRow, mode: TitleMode): string {
-  if (mode === 'work') return row.workSummary ?? 'No work recorded'
-  if (mode === 'vehicle') return row.vehicleLabel?.name ?? row.customerName ?? 'Job'
-  return row.customerName ?? 'Unnamed job'
-}
-
-function subtitleFor(row: JobListRow, mode: TitleMode): string {
-  const date = formatDate(row.job.occurredAt)
-  if (mode === 'work') return date
-  return [date, row.workSummary].filter(Boolean).join(' · ')
 }
 
 /**

@@ -18,6 +18,7 @@ import {
 } from '@/db/repositories/jobRepo'
 import { formatMoney } from '@/domain/money'
 import { JobHistoryList } from '@/features/jobs/JobHistoryList'
+import { JobPulse } from '@/features/jobs/JobPulse'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/TextField'
@@ -138,6 +139,8 @@ export default function HomeScreen() {
           </Animated.Text>
         </View>
 
+        {allJobs.length > 0 && !searching ? <JobPulse jobs={allJobs} /> : null}
+
         {resumable && !resumeDismissed && !searching ? (
           <Entrance>
             <Card tone="accent" level={0} style={styles.resume}>
@@ -211,7 +214,9 @@ export default function HomeScreen() {
       <View
         style={[styles.footer, { backgroundColor: colors.canvas, paddingBottom: tabInset }]}
       >
-        <Button label="+  New job" emphasis="cta" onPress={startJob} />
+        {/* Orange, not the inverted near-black. This is the app's signature
+            action and the one place the brand colour should be unmissable. */}
+        <Button label="+  New job" variant="accent" emphasis="cta" onPress={startJob} />
       </View>
     </SafeAreaView>
   )

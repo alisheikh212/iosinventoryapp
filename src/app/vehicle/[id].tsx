@@ -109,7 +109,6 @@ export default function VehicleScreen() {
         <JobHistoryList
           jobs={jobs}
           currencyCode={currency}
-          titleMode="work"
           emptyMessage="No work recorded on this vehicle yet."
           onChanged={() => setJobs(listJobsForVehicle(id))}
         />

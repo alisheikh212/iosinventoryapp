@@ -107,7 +107,6 @@ export default function CustomerScreen() {
         <JobHistoryList
           jobs={jobs}
           currencyCode={currency}
-          titleMode="vehicle"
           emptyMessage="No jobs for this customer yet."
           onChanged={() => setJobs(listJobsForCustomer(id))}
         />
