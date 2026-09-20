@@ -249,8 +249,13 @@ export const spacing = {
  * screen has to reserve this much at the bottom itself, plus the safe-area
  * inset. `useTabBarInset` does that in one place so the number is not guessed
  * per screen.
+ *
+ * 49 is the standard iOS bar, plus the 6pt `paddingTop` this app adds in
+ * `(tabs)/_layout.tsx` and the hairline above it. It was 50 until 2026-09-20,
+ * which forgot the padding and clipped the bottom of the New job button — if
+ * that padding changes, this must change with it.
  */
-export const TAB_BAR_HEIGHT = 50
+export const TAB_BAR_HEIGHT = 56
 
 // ------------------------------------------------------------------ shape
 

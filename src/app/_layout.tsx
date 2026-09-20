@@ -87,6 +87,7 @@ function AppShell() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="job/[id]" options={{ title: 'Job' }} />
+          <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="invoice/[jobId]" options={{ title: 'Invoice' }} />
           <Stack.Screen name="customer/[id]" options={{ title: 'Customer' }} />
           <Stack.Screen name="vehicle/[id]" options={{ title: 'Vehicle' }} />

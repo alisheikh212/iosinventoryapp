@@ -8,7 +8,9 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { Ionicons } from '@expo/vector-icons'
 import { getBusiness } from '@/db/repositories/businessRepo'
+import { hasUnsettledWork } from '@/db/repositories/activityRepo'
 import {
   createDraftJob,
   findResumableDraft,
@@ -23,7 +25,7 @@ import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/TextField'
 import { useTheme } from '@/ui/ThemeProvider'
-import { useTabBarInset } from '@/ui/useTabBarInset'
+import { useFooterInset } from '@/ui/useTabBarInset'
 import { Entrance, PressableScale, useCountUp } from '@/ui/motion'
 import { fontFamily, fontSize, spacing, tabularNumbers } from '@/ui/tokens'
 
@@ -45,7 +47,7 @@ const HEADER_TRAVEL = 90
 export default function HomeScreen() {
   const router = useRouter()
   const { colors } = useTheme()
-  const tabInset = useTabBarInset()
+  const tabInset = useFooterInset()
 
   const [jobs, setJobs] = useState<JobListRow[]>([])
   const [allJobs, setAllJobs] = useState<JobListRow[]>([])
@@ -53,6 +55,7 @@ export default function HomeScreen() {
   const [currency, setCurrency] = useState('GBP')
   const [resumable, setResumable] = useState<JobListRow | null>(null)
   const [resumeDismissed, setResumeDismissed] = useState(false)
+  const [alerting, setAlerting] = useState(false)
 
   const scrollY = useSharedValue(0)
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -66,6 +69,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       setAllJobs(listRecentJobs())
+      setAlerting(hasUnsettledWork())
       setResumable(findResumableDraft())
       load(query)
       const business = getBusiness()
@@ -127,9 +131,31 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Animated.Text style={[styles.greeting, { color: colors.textMuted }, greetingStyle]}>
-            {allJobs.length === 0 ? 'Welcome' : 'Outstanding'}
-          </Animated.Text>
+          <View style={styles.headerTop}>
+            <Animated.Text style={[styles.greeting, { color: colors.textMuted }, greetingStyle]}>
+              {allJobs.length === 0 ? 'Welcome' : 'Outstanding'}
+            </Animated.Text>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={
+                alerting ? 'Notifications, something is overdue' : 'Notifications'
+              }
+              onPress={() => router.push('/notifications')}
+              style={[styles.bell, { backgroundColor: colors.surface }]}
+            >
+              <Ionicons name="notifications-outline" size={20} color={colors.text} />
+              {/* A dot only when something is actually late. A permanent
+                  badge teaches people to ignore it. */}
+              {alerting ? (
+                <View
+                  style={[
+                    styles.bellDot,
+                    { backgroundColor: colors.danger, borderColor: colors.surface },
+                  ]}
+                />
+              ) : null}
+            </PressableScale>
+          </View>
           <Animated.Text
             style={[styles.figure, { color: colors.text }, figureStyle]}
             numberOfLines={1}
@@ -231,6 +257,23 @@ const styles = StyleSheet.create({
   },
 
   header: { paddingTop: spacing.lg, paddingBottom: spacing.md },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bell: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1.5,
+  },
   greeting: {
     fontFamily: fontFamily.displaySemi,
     fontSize: fontSize.body,

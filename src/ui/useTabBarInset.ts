@@ -12,3 +12,13 @@ import { TAB_BAR_HEIGHT } from './tokens'
 export function useTabBarInset(): number {
   return TAB_BAR_HEIGHT + useSafeAreaInsets().bottom
 }
+
+/**
+ * The same inset plus a gap, for a control pinned directly above the bar.
+ *
+ * Clearing the bar exactly is not enough for a button: a CTA whose edge meets
+ * the tab bar reads as clipped even when it is not, so it gets air.
+ */
+export function useFooterInset(gap = 12): number {
+  return useTabBarInset() + gap
+}

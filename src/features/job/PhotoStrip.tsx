@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Ionicons } from '@expo/vector-icons'
 import { Image, Pressable, Text, View } from 'react-native'
 import type { Photo } from '@/db/schema'
 import type { PhotoKind } from '@/db/repositories/photoRepo'
+import { AddPhotoSheet } from './AddPhotoSheet'
 import { Button } from '@/ui/Button'
 import { useTheme } from '@/ui/ThemeProvider'
 import { makeStyles } from '@/ui/makeStyles'
@@ -45,6 +47,7 @@ export function PhotoStrip({
   onMove,
   onRemove,
 }: Props) {
+  const [sheetOpen, setSheetOpen] = useState(false)
   const styles = useStyles()
   return (
     <View style={styles.container}>
@@ -82,10 +85,18 @@ export function PhotoStrip({
         </View>
       ))}
 
-      <View style={styles.actions}>
-        <Button label="Take photo" variant="secondary" loading={busy} onPress={() => onAdd('camera')} />
-        <Button label="Choose photo" variant="secondary" onPress={() => onAdd('library')} />
-      </View>
+      <Button
+        label={photos.length === 0 ? 'Add photos' : 'Add another'}
+        variant="secondary"
+        loading={busy}
+        onPress={() => setSheetOpen(true)}
+      />
+
+      <AddPhotoSheet
+        visible={sheetOpen}
+        onPick={onAdd}
+        onClose={() => setSheetOpen(false)}
+      />
 
       <Text style={styles.hint}>
         {photos.length === 0
