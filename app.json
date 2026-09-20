@@ -67,7 +67,8 @@
           "microphonePermission": "Record a short voice note describing the job, so the app can fill in the details for you. The recording stays on your phone and is turned into text here.",
           "speechRecognitionPermission": "Turn your spoken job note into text on this phone, so the app can fill in the customer, vehicle and work for you."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

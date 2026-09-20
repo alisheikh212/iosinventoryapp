@@ -144,6 +144,22 @@ export function useJob(jobId: string) {
     },
 
     /**
+     * When the work happened.
+     *
+     * Editable because logging a Friday job on Monday is the common case, and
+     * until this existed every late-logged job carried Monday's date. Stored
+     * with the time set to midday rather than midnight: a date-only value at
+     * 00:00 lands on the previous day in any timezone behind UTC, which would
+     * quietly shift half the world's jobs back a day.
+     */
+    setJobDate(date: Date) {
+      const at = new Date(date)
+      at.setHours(12, 0, 0, 0)
+      updateJob(jobId, { occurredAt: at.toISOString() })
+      reload()
+    },
+
+    /**
      * A flat amount off. Stored unclamped; `calculateTotals` is what keeps it
      * from producing a negative invoice, so the rule lives in one place rather
      * than being enforced again at every entry point.

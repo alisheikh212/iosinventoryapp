@@ -5,11 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { formatMoney } from '@/domain/money'
 import { PhotoStrip } from '@/features/job/PhotoStrip'
 import { SignaturePad } from '@/features/job/SignaturePad'
+import { JobIdentityHeader } from '@/features/job/JobIdentityHeader'
 import { VoiceCapture } from '@/features/job/VoiceCapture'
 import { useJob } from '@/features/job/useJob'
 import { detectRegion } from '@/region/detect'
 import { regionFor } from '@/region/regions'
 import { Button } from '@/ui/Button'
+import { DateField } from '@/ui/DateField'
 import { HoursField, MoneyField } from '@/ui/MoneyField'
 import { ListGroup, ListRow } from '@/ui/List'
 import { Section } from '@/ui/Section'
@@ -87,13 +89,12 @@ export default function JobScreen() {
     >
       <View
         style={[
-          styles.totalBar,
-          { backgroundColor: colors.surface, borderBottomColor: colors.border },
+          styles.identityBar,
+          { borderBottomColor: colors.border },
           elevation(1),
         ]}
       >
-        <Text style={[styles.totalLabel, { color: colors.textMuted }]}>Total</Text>
-        <Text style={[styles.totalValue, { color: colors.text }]}>{money(shownTotal)}</Text>
+        <JobIdentityHeader detail={detail} total={money(shownTotal)} />
       </View>
 
       <ScrollView
@@ -323,6 +324,15 @@ export default function JobScreen() {
           />
         </Section>
 
+        <Section title="Date">
+          <DateField
+            label="Work carried out"
+            value={new Date(detail.job.occurredAt)}
+            onChange={actions.setJobDate}
+            hint="Defaults to today. Change it if you are writing up an earlier job — the invoice keeps its own date from when you generate it."
+          />
+        </Section>
+
         {/* Collapsed until wanted. Most jobs have no discount, and a field
             sitting open invites a number into a form that did not need one. */}
         <Section
@@ -421,26 +431,7 @@ const styles = StyleSheet.create({
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyBody: { fontSize: fontSize.body },
 
-  totalBar: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-  },
-  totalLabel: {
-    fontFamily: fontFamily.displaySemi,
-    fontSize: fontSize.body,
-    textTransform: 'uppercase',
-    letterSpacing: 1.2,
-  },
-  totalValue: {
-    fontFamily: fontFamily.display,
-    fontSize: fontSize.heading,
-    letterSpacing: -0.8,
-    ...tabularNumbers,
-  },
+  identityBar: { borderBottomWidth: StyleSheet.hairlineWidth },
 
   scroll: { flex: 1 },
   scrollContent: {
