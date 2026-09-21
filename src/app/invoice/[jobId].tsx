@@ -21,7 +21,9 @@ import type { TemplateId } from '@/invoice/templates'
 import { detectRegion } from '@/region/detect'
 import { Button } from '@/ui/Button'
 import { ListGroup, ListRow } from '@/ui/List'
-import { StatusBadge } from '@/ui/StatusBadge'
+import { dueLabel } from '@/domain/due'
+import { StatusBadge, statusOf } from '@/ui/StatusBadge'
+import { VehiclePlateChip } from '@/ui/VehiclePlateChip'
 import * as haptics from '@/ui/haptics'
 import { Section } from '@/ui/Section'
 import { TextField } from '@/ui/TextField'
@@ -124,13 +126,31 @@ export default function InvoiceScreen() {
           <View style={styles.hero}>
             <View style={styles.heroTop}>
               <Text style={styles.heroNumber}>{invoice.number}</Text>
-              <StatusBadge status={invoice.paidAt ? 'paid' : 'unpaid'} />
+              {/* Derived the same way as every list. This screen used to
+                  compute `paidAt ? paid : unpaid` on its own and so called an
+                  overdue invoice merely unpaid — the one screen you open to
+                  chase a payment was the one disagreeing about whether it was
+                  late. */}
+              <StatusBadge
+                status={statusOf(invoice.number, invoice.paidAt, invoice.dueAt)}
+              />
             </View>
+
             <Text style={styles.heroTotal}>{money(invoice.totalMinor)}</Text>
-            <Text style={styles.body}>
-              {detail.customer?.name ?? 'No customer'}
-              {detail.vehicle ? ` · ${describe(detail)}` : ''}
-            </Text>
+
+            <View style={styles.heroIdentity}>
+              <VehiclePlateChip plate={detail.vehicle?.plate} size="sm" />
+              <Text style={styles.body} numberOfLines={1}>
+                {detail.customer?.name ?? 'No customer'}
+                {detail.vehicle ? ` · ${describe(detail)}` : ''}
+              </Text>
+            </View>
+
+            {/* The deadline, on the screen where it decides what you do next.
+                Absent on a paid invoice and on one issued without terms. */}
+            {dueLabel(invoice.dueAt, invoice.paidAt) ? (
+              <Text style={styles.due}>{dueLabel(invoice.dueAt, invoice.paidAt)}</Text>
+            ) : null}
           </View>
 
           {/* Only shown when tax splits the figure in two. With no tax the
@@ -273,6 +293,8 @@ const useStyles = makeStyles((colors) => ({
   content: { padding: spacing.xl, gap: spacing.lg },
 
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroIdentity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
+  due: { fontSize: fontSize.body, color: colors.textMuted, marginTop: 4 },
   figure: {
     fontFamily: fontFamily.displayMedium,
     fontSize: fontSize.bodyLarge,
