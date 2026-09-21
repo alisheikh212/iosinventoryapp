@@ -27,6 +27,8 @@ import { vehicleLabelText } from '@/db/repositories/vehicleRepo'
 import { VehicleLine } from '@/features/jobs/VehicleLine'
 import { setInvoicePaid } from '@/db/repositories/invoiceRepo'
 import { Card } from '@/ui/Card'
+import { AppSectionHeader } from '@/ui/AppSectionHeader'
+import { KPIBlock } from '@/ui/KPIBlock'
 import { ListGroup, ListRow } from '@/ui/List'
 import { StatusBadge, statusOf } from '@/ui/StatusBadge'
 import { dueLabel, isOverdue } from '@/domain/due'
@@ -35,7 +37,7 @@ import * as haptics from '@/ui/haptics'
 import { Segmented } from '@/ui/Segmented'
 import { useTheme } from '@/ui/ThemeProvider'
 import { useTabBarInset } from '@/ui/useTabBarInset'
-import { Entrance, PressableScale, useCountUp } from '@/ui/motion'
+import { Entrance, useCountUp } from '@/ui/motion'
 import { fontFamily, fontSize, radius, spacing, tabularNumbers } from '@/ui/tokens'
 
 /**
@@ -210,21 +212,14 @@ export default function EarningsScreen() {
                 {/* The headline sits on the canvas, not inside a card. It is
                     the most important thing on the screen, and a container
                     around it only competed with the chart below. */}
-                <View style={styles.hero}>
-                  <Text style={[styles.heroLabel, { color: colors.textMuted }]}>
-                    {focusedBucket ? focusedBucket.label : 'Billed'}
-                  </Text>
-                  <Text
-                    style={[styles.heroValue, { color: colors.text }]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                  >
-                    {money(shownBilled)}
-                  </Text>
-                  <Text style={[styles.heroSub, { color: colors.textMuted }]}>
-                    {focusedBucket ? 'Tap the bar again to see every period' : spanLabel(buckets)}
-                  </Text>
-                </View>
+                <KPIBlock
+                  size="lg"
+                  label={focusedBucket ? focusedBucket.label : 'Billed'}
+                  value={money(shownBilled)}
+                  detail={
+                    focusedBucket ? 'Tap the bar again to see every period' : spanLabel(buckets)
+                  }
+                />
 
                 <RevenueChart
                   buckets={buckets}
@@ -240,41 +235,32 @@ export default function EarningsScreen() {
                   comparison — paid against outstanding — and boxing them
                   separately made them read as unrelated statistics. */}
               <View style={[styles.split, { backgroundColor: colors.surface }]}>
-                <View style={styles.splitHalf}>
-                  <Text style={[styles.statLabel, { color: colors.textMuted }]}>Paid</Text>
-                  <Text style={[styles.statValue, { color: colors.success }]} numberOfLines={1}>
-                    {money(shownPaid)}
-                  </Text>
-                </View>
+                <KPIBlock
+                  style={styles.splitHalf}
+                  label="Collected"
+                  value={money(shownPaid)}
+                  tone="success"
+                />
                 <View style={[styles.splitRule, { backgroundColor: colors.separator }]} />
-                <View style={styles.splitHalf}>
-                  <Text style={[styles.statLabel, { color: colors.textMuted }]}>Still owed</Text>
-                  <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
-                    {money(shownOwed)}
-                  </Text>
-                </View>
+                <KPIBlock
+                  style={styles.splitHalf}
+                  label="Still owed"
+                  value={money(shownOwed)}
+                  tone={shownOwed > 0 ? 'warning' : 'neutral'}
+                  detail={owed.length > 0 ? `${owed.length} invoice${owed.length === 1 ? '' : 's'}` : null}
+                />
               </View>
             </Entrance>
 
             {owed.length > 0 ? (
               <Entrance index={2}>
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
-                    Who owes you
-                  </Text>
-                  <PressableScale
-                    accessibilityRole="button"
-                    accessibilityLabel={`Sorted by ${SORT_LABELS[owedSort]}. Change the order.`}
-                    onPress={() =>
-                      chooseSort(owedSort, setOwedSort, owed.some((row) => row.dueAt !== null))
-                    }
-                    style={styles.clear}
-                  >
-                    <Text style={[styles.clearText, { color: colors.accentText }]}>
-                      {SORT_LABELS[owedSort]}
-                    </Text>
-                  </PressableScale>
-                </View>
+                <AppSectionHeader
+                  title="Who owes you"
+                  actionLabel={SORT_LABELS[owedSort]}
+                  onAction={() =>
+                    chooseSort(owedSort, setOwedSort, owed.some((row) => row.dueAt !== null))
+                  }
+                />
                 <ListGroup>
                   {owed.map((invoice, index) => (
                     <SwipeRow
@@ -334,24 +320,18 @@ export default function EarningsScreen() {
 
             <Entrance index={3}>
               <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
-                    {focusedBucket ? `Sales ledger · ${focusedBucket.label}` : 'Sales ledger'}
-                  </Text>
-                  {focusedBucket ? (
-                    <PressableScale
-                      accessibilityRole="button"
-                      accessibilityLabel="Show every period again"
-                      onPress={() => {
-                        haptics.selection()
-                        setFocused(null)
-                      }}
-                      style={styles.clear}
-                    >
-                      <Text style={[styles.clearText, { color: colors.accentText }]}>Show all</Text>
-                    </PressableScale>
-                  ) : null}
-                </View>
+                <AppSectionHeader
+                  title={focusedBucket ? `Sales ledger · ${focusedBucket.label}` : 'Sales ledger'}
+                  actionLabel={focusedBucket ? 'Show all' : undefined}
+                  onAction={
+                    focusedBucket
+                      ? () => {
+                          haptics.selection()
+                          setFocused(null)
+                        }
+                      : undefined
+                  }
+                />
 
                 {entries.length === 0 ? (
                   <Text style={[styles.ledgerEmpty, { color: colors.textMuted }]}>
@@ -437,20 +417,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
   },
 
-  hero: { gap: 2 },
-  heroLabel: {
-    fontFamily: fontFamily.displaySemi,
-    fontSize: fontSize.body,
-    letterSpacing: 1.3,
-    textTransform: 'uppercase',
-  },
-  heroValue: {
-    fontFamily: fontFamily.displayBlack,
-    fontSize: fontSize.hero,
-    letterSpacing: -1.1,
-    ...tabularNumbers,
-  },
-  heroSub: { fontSize: fontSize.body, marginTop: 2 },
 
   split: {
     flexDirection: 'row',
@@ -464,38 +430,11 @@ const styles = StyleSheet.create({
   block: { gap: spacing.xl },
 
 
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  clear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
-  clearText: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.body },
 
   statRow: { flexDirection: 'row', gap: spacing.md },
   stat: { flex: 1, gap: spacing.xs },
-  statLabel: {
-    fontFamily: fontFamily.displaySemi,
-    fontSize: fontSize.body,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
-  statValue: {
-    fontFamily: fontFamily.display,
-    fontSize: fontSize.title,
-    letterSpacing: -0.5,
-    ...tabularNumbers,
-  },
 
   section: { gap: spacing.md },
-  sectionTitle: {
-    fontFamily: fontFamily.displaySemi,
-    fontSize: fontSize.body,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    paddingLeft: spacing.xs,
-  },
 
   list: { gap: spacing.sm },
   row: {

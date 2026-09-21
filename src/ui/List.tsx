@@ -166,7 +166,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   pressed: { opacity: 1 },
-  leading: { width: 34, alignItems: 'center' },
+  // minWidth rather than width, so the icon tiles that settings and
+  // notifications use stay in a tidy column while a larger element — a
+  // vehicle thumbnail — can size to itself instead of being clipped.
+  leading: { minWidth: 34, alignItems: 'center' },
   main: { flex: 1, gap: 2 },
   title: { fontFamily: fontFamily.displayBold, fontSize: fontSize.bodyLarge, letterSpacing: -0.2 },
   subtitle: { fontSize: fontSize.body, lineHeight: 22 },

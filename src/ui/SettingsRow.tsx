@@ -78,5 +78,8 @@ function withTint(hex: string): string {
 
 const styles = StyleSheet.create({
   tile: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  value: { fontFamily: fontFamily.displayMedium, fontSize: fontSize.body, maxWidth: 150 },
+  // Capped tighter than it looks: the label is what the row *is*, so the
+  // value has to give way first. At 150 the business name pushed "Business
+  // details" into "Business d…", which is the wrong half to lose.
+  value: { fontFamily: fontFamily.displayMedium, fontSize: fontSize.body, maxWidth: 120 },
 })

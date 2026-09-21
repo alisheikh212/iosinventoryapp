@@ -8,11 +8,16 @@ import { describeVehicle, listVehiclesForCustomer } from '@/db/repositories/vehi
 import type { Customer, Vehicle } from '@/db/schema'
 import { JobHistoryList } from '@/features/jobs/JobHistoryList'
 import { Ionicons } from '@expo/vector-icons'
+import { formatMoney } from '@/domain/money'
+import { initialsOf } from '@/domain/initials'
+import { KPIBlock } from '@/ui/KPIBlock'
 import { ListGroup, ListRow } from '@/ui/List'
+import { VehiclePlateChip } from '@/ui/VehiclePlateChip'
+import { VehicleVisual } from '@/ui/VehicleVisual'
 import { Section } from '@/ui/Section'
 import { useTheme } from '@/ui/ThemeProvider'
 import { makeStyles } from '@/ui/makeStyles'
-import { fontSize, spacing } from '@/ui/tokens'
+import { fontFamily, fontSize, radius, spacing } from '@/ui/tokens'
 
 /**
  * A customer, their vehicles, and everything done for them.
@@ -54,8 +59,39 @@ export default function CustomerScreen() {
     )
   }
 
+  const owedMinor = jobs.reduce(
+    (total, row) =>
+      row.invoiceTotalMinor !== null && row.paidAt === null ? total + row.invoiceTotalMinor : total,
+    0,
+  )
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {/* Initials and the one figure that matters about a customer: what they
+          owe. Shown only when they owe something — a row of £0.00 on every
+          settled customer would be noise on the screen you open to chase. */}
+      <View style={[styles.header, { backgroundColor: colors.surface }]}>
+        <View style={[styles.avatar, { backgroundColor: colors.fill }]}>
+          <Text style={[styles.initials, { color: colors.textMuted }]}>
+            {initialsOf(customer.name)}
+          </Text>
+        </View>
+        <View style={styles.headerText}>
+          <Text numberOfLines={1} style={[styles.headerName, { color: colors.text }]}>
+            {customer.name}
+          </Text>
+          <Text style={[styles.headerMeta, { color: colors.textMuted }]}>
+            {jobs.length === 1 ? '1 job' : `${jobs.length} jobs`}
+            {vehicles.length > 0
+              ? ` · ${vehicles.length === 1 ? '1 vehicle' : `${vehicles.length} vehicles`}`
+              : ''}
+          </Text>
+        </View>
+        {owedMinor > 0 ? (
+          <KPIBlock label="Owes" value={formatMoney(owedMinor, currency)} tone="warning" size="sm" />
+        ) : null}
+      </View>
+
       {customer.phone || customer.email ? (
         <ListGroup title="Contact">
           {customer.phone ? (
@@ -94,7 +130,15 @@ export default function CustomerScreen() {
               key={vehicle.id}
               first={index === 0}
               title={describeVehicle(vehicle) || 'Vehicle'}
-              subtitle={vehicle.plate}
+              subtitle={<VehiclePlateChip plate={vehicle.plate} size="sm" />}
+              leading={
+                <VehicleVisual
+                  plate={vehicle.plate}
+                  make={vehicle.make}
+                  model={vehicle.model}
+                  size="sm"
+                />
+              }
               onPress={() =>
                 router.push({ pathname: '/vehicle/[id]', params: { id: vehicle.id } })
               }
@@ -135,6 +179,24 @@ async function openLink(url: string, what: string): Promise<void> {
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.section },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initials: { fontFamily: fontFamily.displayBold, fontSize: fontSize.bodyLarge, letterSpacing: 0.3 },
+  headerText: { flex: 1, gap: 1 },
+  headerName: { fontFamily: fontFamily.display, fontSize: fontSize.title, letterSpacing: -0.4 },
+  headerMeta: { fontSize: fontSize.body },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { fontSize: fontSize.body, color: colors.textMuted, lineHeight: 24 },
 }))

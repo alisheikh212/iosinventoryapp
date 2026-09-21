@@ -157,9 +157,24 @@ The app and the Worker have **separate** tsconfigs — the app's excludes
    surface, inset hairlines, no shadow per row. Reach for a card only when the
    content is genuinely one object.
 
-   Status is `src/ui/Status.tsx` and nowhere else. Every state carries colour,
-   a word *and* a dot shape together, because colour alone fails for the ~8% of
-   men with a colour vision deficiency.
+   Status is `src/ui/StatusBadge.tsx` and nowhere else, and it carries the
+   four states the data can actually produce — draft, unpaid, paid, overdue.
+   Every one pairs colour with a word *and* a dot shape, because colour alone
+   fails for the ~8% of men with a colour vision deficiency. Do not add a
+   state until something can set it: `overdue` sat in the union unreachable
+   for weeks before due dates shipped.
+
+   The plate is the identity anchor. `VehiclePlateChip` deliberately ignores
+   the theme — a plate is yellow with black ink in the real world and reads as
+   one because of that — and never shrinks its text, since a squeezed plate is
+   no longer scannable. `VehicleVisual` resolves photo → logo → silhouette →
+   plate → nothing through a pure tested function; the logo table ships empty
+   because marques are trademarks, so everything takes a drawn silhouette.
+
+   Settings is a hub of rows pushing to focused sub-screens under
+   `src/app/settings/`, sharing `useBusinessSettings`. "Your data" is always
+   reachable, even before a business row exists — jobs and customers can
+   predate the first invoice and the App Store requires a way to erase them.
 
    The tab bar floats over content on a translucent material, so every
    scrolling tab screen must reserve `useTabBarInset()` at its bottom or its
